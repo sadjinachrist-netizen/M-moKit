@@ -20,10 +20,13 @@ export async function createClient() {
         },
         setAll(cookiesToSet) {
           try {
-            cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+            // httpOnly : la session n'est lue que par le serveur, un script injecté ne peut pas la voler.
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, { ...options, httpOnly: true }),
+            );
           } catch {
             // Appelé depuis un Server Component : l'écriture des cookies est ignorée,
-            // le rafraîchissement de session est assuré par le proxy (lot L3).
+            // le rafraîchissement de session est assuré par le proxy (proxy.ts).
           }
         },
       },

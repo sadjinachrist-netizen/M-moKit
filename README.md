@@ -20,12 +20,27 @@ npm run dev
 
 Le site est alors disponible sur http://localhost:3000.
 
+## Authentification
+
+Réglages à faire dans Supabase, menu **Authentication** :
+
+1. **Sign In / Providers** : autoriser les inscriptions, garder la confirmation de l'e-mail.
+2. **URL Configuration** : ajouter `http://localhost:3000/auth/callback**` et l'adresse de production équivalente.
+3. **Emails** : lien valable 24 h, et un serveur SMTP (Brevo ou Resend). Sans lui, Supabase n'envoie les e-mails qu'aux membres du projet.
+4. **Google** (facultatif) : créer un identifiant OAuth dans la console Google, l'activer dans Supabase, puis mettre `NEXT_PUBLIC_CONNEXION_GOOGLE=true`.
+
+## Tests
+
+```bash
+npm test            # règles de gestion et base de données (PostgreSQL embarqué)
+npm run test:e2e    # parcours complets dans Chrome, contre un faux Supabase local (aucun compte réel)
+```
+
 ## Base de données
 
 Le schéma est versionné dans `supabase/migrations` (types, tables, RLS, fonctions, déclencheurs) et les données de démonstration dans `supabase/seed.sql`.
 
 ```bash
-npm test                                   # rejoue migrations + seed sur un PostgreSQL embarqué (PGlite) et teste les règles de gestion
 npx supabase login                         # une seule fois
 npx supabase link --project-ref rzyddmsmoxjanacsxrat
 npx supabase db push --remote --include-seed --dry-run   # aperçu
@@ -57,8 +72,8 @@ where id = (select id from auth.users where email = 'votre-adresse@exemple.com')
 ## Avancement
 
 - [x] L1 · Socle : projet, charte graphique, structure
-- [x] L2 · Base de données (25 tests)
-- [ ] L3 · Authentification
+- [x] L2 · Base de données
+- [x] L3 · Authentification
 - [ ] L4 · Catalogue
 - [ ] L5 · Espace étudiant
 - [ ] L6 · Back-office contenu

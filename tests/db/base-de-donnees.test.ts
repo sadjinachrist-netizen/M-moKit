@@ -73,6 +73,14 @@ describe("Comptes", () => {
     expect(rows).toEqual([{ role: "etudiant", statut: "actif" }]);
   });
 
+  it("ne laisse personne appeler creer_profil() depuis l'API", async () => {
+    const { rows } = await db.query<{ visiteur: boolean; etudiant: boolean }>(
+      `select has_function_privilege('anon', 'public.creer_profil()', 'execute') as visiteur,
+              has_function_privilege('authenticated', 'public.creer_profil()', 'execute') as etudiant`,
+    );
+    expect(rows[0]).toEqual({ visiteur: false, etudiant: false });
+  });
+
   it("refuse une deuxième inscription avec la même adresse (RG-02)", async () => {
     await creerUtilisateur(db, "afi@exemple.tg");
     await expect(creerUtilisateur(db, "afi@exemple.tg")).rejects.toThrow(/duplicate key/);
