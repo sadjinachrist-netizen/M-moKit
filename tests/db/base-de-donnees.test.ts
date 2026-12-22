@@ -1,12 +1,16 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { commeUtilisateur, creerAdmin, creerBase, creerUtilisateur, THEMES } from "./base";
+import { commeUtilisateur, construireBase, creerAdmin, creerBase, creerUtilisateur, THEMES } from "./base";
 
 let db: PGlite;
 
 beforeEach(async () => {
   db = await creerBase();
+});
+
+afterEach(async () => {
+  await db.close();
 });
 
 /** Crée un thème en brouillon avec `nbApproches` approches et `nbDocuments` documents. */
@@ -60,6 +64,15 @@ describe("Comptes", () => {
     expect(rows[0]).toEqual({ prenom: "Afi", nom: "Koffi", role: "etudiant", statut: "actif" });
   });
 
+  it("donne aussi un profil étudiant aux comptes créés avant les migrations", async () => {
+    const base = await construireBase("insert into auth.users (email, email_confirmed_at) values ('ancien@exemple.tg', now())");
+    const { rows } = await base.query(
+      "select p.role, p.statut from public.profils p join auth.users u on u.id = p.id where u.email = 'ancien@exemple.tg'",
+    );
+    await base.close();
+    expect(rows).toEqual([{ role: "etudiant", statut: "actif" }]);
+  });
+
   it("refuse une deuxième inscription avec la même adresse (RG-02)", async () => {
     await creerUtilisateur(db, "afi@exemple.tg");
     await expect(creerUtilisateur(db, "afi@exemple.tg")).rejects.toThrow(/duplicate key/);
@@ -110,11 +123,11 @@ describe("Accès au catalogue (RLS)", () => {
   });
 
   it("montre les domaines à un visiteur, mais aucun thème", async () => {
-    const resultat = await commeUtilisateur(db, null, "anon", async (tx) => ({
-      domaines: (await tx.query("select 1 from public.domaines")).rows.length,
-      themes: (await tx.query("select 1 from public.themes")).rows.length,
-    }));
-    expect(resultat).toEqual({ domaines: 6, themes: 0 });
+    const lire = (table: string) =>
+      commeUtilisateur(db, null, "anon", async (tx) => (await tx.query(`select 1 from public.${table}`)).rows.length);
+    expect(await lire("domaines")).toBe(6);
+    await expect(lire("themes")).rejects.toThrow(/permission denied/);
+    await expect(lire("vue_catalogue")).rejects.toThrow(/permission denied/);
   });
 
   it("compte les favoris de tous les étudiants dans le catalogue, mais chacun ne voit que les siens (RG-12)", async () => {
@@ -145,10 +158,29 @@ describe("Accès au catalogue (RLS)", () => {
   it("cache les tentatives de connexion à tous les clients (RG-17)", async () => {
     await db.query("insert into public.tentatives_connexion (email, reussie) values ('afi@exemple.tg', false)");
     const id = await creerUtilisateur(db, "afi@exemple.tg");
-    const nb = await commeUtilisateur(db, id, "authenticated", async (tx) =>
-      (await tx.query("select 1 from public.tentatives_connexion")).rows.length,
+    await expect(
+      commeUtilisateur(db, id, "authenticated", (tx) => tx.query("select 1 from public.tentatives_connexion")),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("laisse l'admin modifier le contenu, mais pas un étudiant", async () => {
+    const admin = await creerAdmin(db);
+    const etudiant = await creerUtilisateur(db, "afi@exemple.tg");
+    const renommer = (uid: string) =>
+      commeUtilisateur(db, uid, "authenticated", async (tx) =>
+        (await tx.query("update public.domaines set description = 'Modifié' where slug = 'reseaux' returning id")).rows.length,
+      );
+    expect(await renommer(admin)).toBe(1);
+    expect(await renommer(etudiant)).toBe(0);
+  });
+
+  it("ne révèle pas à un étudiant ce qui manque à un brouillon", async () => {
+    const etudiant = await creerUtilisateur(db, "afi@exemple.tg");
+    const theme = await creerBrouillon(1, 0);
+    const manques = await commeUtilisateur(db, etudiant, "authenticated", async (tx) =>
+      (await tx.query<{ m: string[] | null }>("select public.manques_publication($1) as m", [theme])).rows[0]?.m ?? null,
     );
-    expect(nb).toBe(0);
+    expect(manques).toBeNull();
   });
 });
 

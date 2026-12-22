@@ -9,7 +9,8 @@ const DOSSIER_SUPABASE = path.resolve(__dirname, "../../supabase");
 /**
  * Le strict minimum de l'environnement Supabase pour exécuter nos migrations hors de Supabase :
  * schémas auth et extensions, table auth.users, fonction auth.uid() et rôles de l'API.
- * Les privilèges par défaut reproduisent ceux de Supabase (tout est accordé, RLS fait le tri).
+ * Les privilèges par défaut sont ceux relevés sur notre projet Supabase (22/12/2026) : tables et séquences
+ * accordées au seul service_role, fonctions exécutables par tous. Un droit oublié dans une migration se voit ici.
  */
 const ENVIRONNEMENT_SUPABASE = `
 create schema auth;
@@ -27,25 +28,36 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
 grant usage on schema public, auth, extensions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
-/** Crée une base neuve : environnement Supabase simulé, migrations, puis (option) données de démonstration. */
-export async function creerBase({ avecDonnees = true } = {}) {
+/** Environnement Supabase simulé, migrations, puis données de démonstration. `avant` s'exécute avant les migrations. */
+export async function construireBase(avant = "") {
   const db = await PGlite.create({ extensions: { unaccent } });
   await db.exec(ENVIRONNEMENT_SUPABASE);
+  if (avant) await db.exec(avant);
 
   const dossierMigrations = path.join(DOSSIER_SUPABASE, "migrations");
   const migrations = readdirSync(dossierMigrations).filter((f) => f.endsWith(".sql")).sort();
   for (const fichier of migrations) {
     await db.exec(readFileSync(path.join(dossierMigrations, fichier), "utf8"));
   }
-  if (avecDonnees) {
-    await db.exec(readFileSync(path.join(DOSSIER_SUPABASE, "seed.sql"), "utf8"));
-  }
+  await db.exec(readFileSync(path.join(DOSSIER_SUPABASE, "seed.sql"), "utf8"));
   return db;
+}
+
+let copieModele: ReturnType<PGlite["dumpDataDir"]> | undefined;
+
+/** Base neuve et isolée pour un test : copie d'un modèle construit une seule fois, bien plus rapide que tout rejouer. */
+export async function creerBase() {
+  copieModele ??= construireBase().then(async (modele) => {
+    const copie = await modele.dumpDataDir("none");
+    await modele.close();
+    return copie;
+  });
+  return PGlite.create({ extensions: { unaccent }, loadDataDir: await copieModele });
 }
 
 type Role = "anon" | "authenticated" | "service_role";

@@ -28,8 +28,8 @@ Le schéma est versionné dans `supabase/migrations` (types, tables, RLS, foncti
 npm test                                   # rejoue migrations + seed sur un PostgreSQL embarqué (PGlite) et teste les règles de gestion
 npx supabase login                         # une seule fois
 npx supabase link --project-ref rzyddmsmoxjanacsxrat
-npx supabase db push --include-seed --dry-run   # aperçu
-npx supabase db push --include-seed             # application sur Supabase
+npx supabase db push --remote --include-seed --dry-run   # aperçu
+npx supabase db push --remote --include-seed             # application sur Supabase
 ```
 
 Après le premier déploiement, donner le rôle administrateur à son compte depuis l'éditeur SQL de Supabase :
@@ -57,7 +57,7 @@ where id = (select id from auth.users where email = 'votre-adresse@exemple.com')
 ## Avancement
 
 - [x] L1 · Socle : projet, charte graphique, structure
-- [x] L2 · Base de données (22 tests)
+- [x] L2 · Base de données (25 tests)
 - [ ] L3 · Authentification
 - [ ] L4 · Catalogue
 - [ ] L5 · Espace étudiant

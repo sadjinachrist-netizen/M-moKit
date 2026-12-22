@@ -83,6 +83,12 @@ create trigger creer_profil
   after insert on auth.users
   for each row execute function public.creer_profil();
 
+-- Comptes créés avant cette migration (projet Supabase partagé) : le déclencheur ne les a pas vus.
+-- Ils reçoivent un profil étudiant ; le rôle admin s'attribue ensuite par SQL (RG-16).
+insert into public.profils (id)
+select u.id from auth.users u
+on conflict (id) do nothing;
+
 -- RG-16 : seul un admin peut changer un rôle ou un statut (en plus des droits par colonne plus bas).
 -- SECURITY INVOKER : current_user vaut 'authenticated' pour une requête venant de l'API.
 create or replace function public.proteger_profil()
@@ -126,11 +132,11 @@ create trigger maj_modifie_le
   for each row execute function public.maj_modifie_le();
 
 -- RG-05 : liste de ce qui manque pour publier (tableau vide = publiable). Utilisée par le back-office.
+-- Droits de l'appelant : un étudiant n'obtient rien sur un brouillon (RLS).
 create or replace function public.manques_publication(p_theme uuid)
 returns text[]
 language sql
 stable
-security definer
 set search_path = ''
 as $$
   select array_remove(array[
@@ -159,9 +165,9 @@ declare
 begin
   if new.statut = 'publie' and (tg_op = 'INSERT' or old.statut is distinct from 'publie') then
     v_manques := public.manques_publication(new.id);
-    if cardinality(v_manques) > 0 then
+    if v_manques is null or cardinality(v_manques) > 0 then -- en cas de doute, on refuse
       raise exception 'THEME_INCOMPLET'
-        using errcode = 'P0001', detail = array_to_string(v_manques, ', ');
+        using errcode = 'P0001', detail = coalesce(array_to_string(v_manques, ', '), 'thème illisible');
     end if;
   end if;
   return null;
@@ -324,10 +330,6 @@ create policy profils_modification on public.profils
   using (id = auth.uid() or public.est_admin())
   with check (id = auth.uid() or public.est_admin());
 
--- Droits par colonne : un étudiant ne peut modifier que ses informations personnelles (RG-16).
-revoke update on public.profils from anon, authenticated;
-grant update (nom, prenom, etablissement, filiere, ville) on public.profils to authenticated;
-
 -- domaines : publics (page /domaines référencée)
 create policy domaines_lecture on public.domaines
   for select to anon, authenticated using (true);
@@ -407,3 +409,46 @@ create policy signalements_creation on public.signalements
   );
 create policy signalements_traitement on public.signalements
   for update to authenticated using (public.est_admin()) with check (public.est_admin());
+
+-- ================================================================ Droits de l'API
+-- Les droits par défaut varient selon les projets Supabase (les récents n'accordent rien à anon et authenticated).
+-- On part donc de zéro et on accorde le strict nécessaire ; RLS filtre ensuite les lignes.
+revoke all on
+  public.profils, public.domaines, public.themes, public.approches, public.ressources, public.documents,
+  public.tags, public.theme_tags, public.favoris, public.telechargements, public.consultations,
+  public.signalements, public.tentatives_connexion, public.vue_catalogue
+from anon, authenticated;
+
+grant select on public.domaines to anon;
+
+grant select on
+  public.profils, public.domaines, public.themes, public.approches, public.ressources, public.documents,
+  public.tags, public.theme_tags, public.favoris, public.telechargements, public.consultations,
+  public.signalements, public.vue_catalogue
+to authenticated;
+
+-- Écritures du back-office : RLS les réserve aux admins.
+grant insert, update, delete on
+  public.domaines, public.themes, public.approches, public.ressources, public.documents, public.tags, public.theme_tags
+to authenticated;
+
+-- Droits par colonne : un étudiant ne peut modifier que ses informations personnelles (RG-16).
+grant update (nom, prenom, etablissement, filiere, ville) on public.profils to authenticated;
+grant insert, delete on public.favoris to authenticated;
+grant insert, update on public.signalements to authenticated;
+
+grant all on
+  public.profils, public.domaines, public.themes, public.approches, public.ressources, public.documents,
+  public.tags, public.theme_tags, public.favoris, public.telechargements, public.consultations,
+  public.signalements, public.tentatives_connexion, public.vue_catalogue
+to service_role;
+
+-- Un visiteur non connecté n'a aucune fonction à appeler.
+revoke execute on function
+  public.est_admin(), public.est_actif(), public.nb_favoris(uuid), public.nb_telechargements(uuid),
+  public.manques_publication(uuid), public.publier_theme(uuid)
+from public, anon;
+grant execute on function
+  public.est_admin(), public.est_actif(), public.nb_favoris(uuid), public.nb_telechargements(uuid),
+  public.manques_publication(uuid), public.publier_theme(uuid)
+to authenticated, service_role;
