@@ -1,0 +1,262 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { commeUtilisateur, creerAdmin, creerBase, creerUtilisateur, THEMES } from "./base";
+
+let db: PGlite;
+
+beforeEach(async () => {
+  db = await creerBase();
+});
+
+/** Crée un thème en brouillon avec `nbApproches` approches et `nbDocuments` documents. */
+async function creerBrouillon(nbApproches: number, nbDocuments: number) {
+  const { rows } = await db.query<{ id: string }>(
+    `insert into public.themes (domaine_id, titre, slug, resume, contexte, problematique, objectifs, niveau, duree_mois)
+     values ((select id from public.domaines where slug = 'reseaux'), 'Supervision du réseau d''un campus', 'supervision-reseau-campus',
+             'Résumé', 'Contexte', 'Problématique', 'Objectifs', 'intermediaire', 4)
+     returning id`,
+  );
+  const id = rows[0].id;
+  for (let i = 1; i <= nbApproches; i++) {
+    await db.query("insert into public.approches (theme_id, ordre, titre) values ($1, $2, $3)", [id, i, `Approche ${i}`]);
+  }
+  const types = ["cahier_des_charges", "cahier_analyse", "cahier_conception", "document_strategique"];
+  for (let i = 0; i < nbDocuments; i++) {
+    await db.query("insert into public.documents (theme_id, type, titre, chemin, taille_ko) values ($1, $2, 'Doc', $3, 100)", [
+      id,
+      types[i],
+      `themes/${id}/${types[i]}.pdf`,
+    ]);
+  }
+  return id;
+}
+
+describe("Schéma et données de démonstration", () => {
+  it("applique les migrations et le jeu de démonstration", async () => {
+    const { rows } = await db.query<{ domaines: number; publies: number; approches: number }>(
+      `select (select count(*) from public.domaines)::int as domaines,
+              (select count(*) from public.themes where statut = 'publie')::int as publies,
+              (select count(*) from public.approches)::int as approches`,
+    );
+    expect(rows[0]).toEqual({ domaines: 6, publies: 3, approches: 7 });
+  });
+
+  it("trouve un thème par recherche plein texte, même sans accents", async () => {
+    const recherche = (texte: string) =>
+      db.query<{ slug: string }>(
+        "select slug from public.themes where recherche @@ websearch_to_tsquery('french', public.f_unaccent($1))",
+        [texte],
+      );
+    expect((await recherche("maladies manioc")).rows.map((r) => r.slug)).toEqual(["detection-maladies-manioc-vision-ia"]);
+    expect((await recherche("hameconnage")).rows.map((r) => r.slug)).toEqual(["plateforme-sensibilisation-phishing"]);
+  });
+});
+
+describe("Comptes", () => {
+  it("crée le profil à l'inscription, y compris depuis Google (RG-04)", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg", { meta: { full_name: "Afi Koffi" } });
+    const { rows } = await db.query("select prenom, nom, role, statut from public.profils where id = $1", [id]);
+    expect(rows[0]).toEqual({ prenom: "Afi", nom: "Koffi", role: "etudiant", statut: "actif" });
+  });
+
+  it("refuse une deuxième inscription avec la même adresse (RG-02)", async () => {
+    await creerUtilisateur(db, "afi@exemple.tg");
+    await expect(creerUtilisateur(db, "afi@exemple.tg")).rejects.toThrow(/duplicate key/);
+  });
+
+  it("laisse un étudiant modifier son nom mais pas son rôle (T-11, RG-16)", async () => {
+    const id = await creerUtilisateur(db, "komi@exemple.tg");
+    await commeUtilisateur(db, id, "authenticated", (tx) =>
+      tx.query("update public.profils set ville = 'Kara' where id = $1", [id]),
+    );
+    await expect(
+      commeUtilisateur(db, id, "authenticated", (tx) =>
+        tx.query("update public.profils set role = 'admin' where id = $1", [id]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+    const { rows } = await db.query("select role, ville from public.profils where id = $1", [id]);
+    expect(rows[0]).toEqual({ role: "etudiant", ville: "Kara" });
+  });
+});
+
+describe("Accès au catalogue (RLS)", () => {
+  it("montre les thèmes publiés à un étudiant vérifié, jamais un brouillon (T-05, RG-06)", async () => {
+    await creerBrouillon(1, 0);
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const slugs = await commeUtilisateur(db, id, "authenticated", async (tx) => {
+      const { rows } = await tx.query<{ slug: string }>("select slug from public.themes order by slug");
+      return rows.map((r) => r.slug);
+    });
+    expect(slugs).toHaveLength(3);
+    expect(slugs).not.toContain("supervision-reseau-campus");
+  });
+
+  it("ne montre aucun thème tant que l'e-mail n'est pas vérifié (RG-03)", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg", { verifie: false });
+    const nb = await commeUtilisateur(db, id, "authenticated", async (tx) =>
+      (await tx.query("select 1 from public.themes")).rows.length,
+    );
+    expect(nb).toBe(0);
+  });
+
+  it("ne montre plus rien à un compte suspendu (RG-14)", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    await db.query("update public.profils set statut = 'suspendu' where id = $1", [id]);
+    const nb = await commeUtilisateur(db, id, "authenticated", async (tx) =>
+      (await tx.query("select 1 from public.vue_catalogue")).rows.length,
+    );
+    expect(nb).toBe(0);
+  });
+
+  it("montre les domaines à un visiteur, mais aucun thème", async () => {
+    const resultat = await commeUtilisateur(db, null, "anon", async (tx) => ({
+      domaines: (await tx.query("select 1 from public.domaines")).rows.length,
+      themes: (await tx.query("select 1 from public.themes")).rows.length,
+    }));
+    expect(resultat).toEqual({ domaines: 6, themes: 0 });
+  });
+
+  it("compte les favoris de tous les étudiants dans le catalogue, mais chacun ne voit que les siens (RG-12)", async () => {
+    const afi = await creerUtilisateur(db, "afi@exemple.tg");
+    const komi = await creerUtilisateur(db, "komi@exemple.tg");
+    for (const id of [afi, komi]) {
+      await commeUtilisateur(db, id, "authenticated", (tx) =>
+        tx.query("insert into public.favoris (utilisateur_id, theme_id) values ($1, $2)", [id, THEMES.manioc]),
+      );
+    }
+    const vu = await commeUtilisateur(db, afi, "authenticated", async (tx) => ({
+      compteur: (await tx.query<{ nb: number }>("select nb_favoris::int as nb from public.vue_catalogue where id = $1", [THEMES.manioc])).rows[0].nb,
+      mesFavoris: (await tx.query("select 1 from public.favoris")).rows.length,
+    }));
+    expect(vu).toEqual({ compteur: 2, mesFavoris: 1 });
+  });
+
+  it("empêche d'ajouter un favori au nom d'un autre étudiant", async () => {
+    const afi = await creerUtilisateur(db, "afi@exemple.tg");
+    const komi = await creerUtilisateur(db, "komi@exemple.tg");
+    await expect(
+      commeUtilisateur(db, afi, "authenticated", (tx) =>
+        tx.query("insert into public.favoris (utilisateur_id, theme_id) values ($1, $2)", [komi, THEMES.manioc]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it("cache les tentatives de connexion à tous les clients (RG-17)", async () => {
+    await db.query("insert into public.tentatives_connexion (email, reussie) values ('afi@exemple.tg', false)");
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const nb = await commeUtilisateur(db, id, "authenticated", async (tx) =>
+      (await tx.query("select 1 from public.tentatives_connexion")).rows.length,
+    );
+    expect(nb).toBe(0);
+  });
+});
+
+describe("Publication et cycle de vie des thèmes (RG-05)", () => {
+  it("renvoie la liste des manques au lieu de publier une fiche incomplète (T-06)", async () => {
+    const admin = await creerAdmin(db);
+    const theme = await creerBrouillon(1, 0);
+    const manques = await commeUtilisateur(db, admin, "authenticated", async (tx) =>
+      (await tx.query<{ m: string[] }>("select public.publier_theme($1) as m", [theme])).rows[0].m,
+    );
+    expect(manques).toEqual(["au moins 2 approches", "au moins 1 document"]);
+  });
+
+  it("refuse aussi une publication forcée par une requête directe", async () => {
+    const admin = await creerAdmin(db);
+    const theme = await creerBrouillon(1, 1);
+    await expect(
+      commeUtilisateur(db, admin, "authenticated", (tx) =>
+        tx.query("update public.themes set statut = 'publie' where id = $1", [theme]),
+      ),
+    ).rejects.toThrow(/THEME_INCOMPLET/);
+  });
+
+  it("publie une fiche complète et date la publication", async () => {
+    const admin = await creerAdmin(db);
+    const theme = await creerBrouillon(2, 1);
+    const manques = await commeUtilisateur(db, admin, "authenticated", async (tx) =>
+      (await tx.query<{ m: string[] }>("select public.publier_theme($1) as m", [theme])).rows[0].m,
+    );
+    expect(manques).toEqual([]);
+    const { rows } = await db.query<{ statut: string; date: boolean }>(
+      "select statut, publie_le is not null as date from public.themes where id = $1",
+      [theme],
+    );
+    expect(rows[0]).toEqual({ statut: "publie", date: true });
+  });
+
+  it("interdit la publication à un étudiant", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const theme = await creerBrouillon(2, 1);
+    await expect(
+      commeUtilisateur(db, id, "authenticated", (tx) => tx.query("select public.publier_theme($1)", [theme])),
+    ).rejects.toThrow(/ACCES_REFUSE/);
+  });
+
+  it("exige de dépublier un thème avant de le supprimer", async () => {
+    await expect(db.query("delete from public.themes where id = $1", [THEMES.tontines])).rejects.toThrow(/THEME_PUBLIE/);
+    await db.query("update public.themes set statut = 'depublie' where id = $1", [THEMES.tontines]);
+    await db.query("delete from public.themes where id = $1", [THEMES.tontines]);
+    const { rows } = await db.query("select 1 from public.themes where id = $1", [THEMES.tontines]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it("refuse de supprimer un domaine qui contient des thèmes (T-12, RG-13)", async () => {
+    await expect(db.query("delete from public.domaines where slug = 'cybersecurite'")).rejects.toThrow(/foreign key/);
+  });
+});
+
+describe("Documents et téléchargements", () => {
+  it("refuse un PDF de plus de 5 Mo et un deuxième document du même type (RG-10, RG-11)", async () => {
+    await expect(
+      db.query(
+        "insert into public.documents (theme_id, type, titre, chemin, taille_ko) values ($1, 'cahier_analyse', 'Gros', 'x.pdf', 7000)",
+        [THEMES.tontines],
+      ),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      db.query(
+        "insert into public.documents (theme_id, type, titre, chemin, taille_ko) values ($1, 'cahier_des_charges', 'Doublon', 'y.pdf', 100)",
+        [THEMES.tontines],
+      ),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it("bloque le 21e téléchargement de la journée (T-07, RG-08)", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const { rows } = await db.query<{ id: string }>("select id from public.documents where theme_id = $1 limit 1", [THEMES.manioc]);
+    const telecharger = () =>
+      commeUtilisateur(db, null, "service_role", (tx) =>
+        tx.query<{ chemin: string }>("select public.enregistrer_telechargement($1, $2, 20) as chemin", [id, rows[0].id]),
+      );
+    for (let i = 0; i < 20; i++) {
+      const resultat = await telecharger();
+      expect(resultat.rows[0].chemin).toMatch(/^themes\//);
+    }
+    await expect(telecharger()).rejects.toThrow(/QUOTA_ATTEINT/);
+    const { rows: compte } = await db.query<{ nb: number }>("select count(*)::int as nb from public.telechargements");
+    expect(compte[0].nb).toBe(20);
+  });
+
+  it("réserve l'enregistrement des téléchargements au serveur", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const { rows } = await db.query<{ id: string }>("select id from public.documents limit 1");
+    await expect(
+      commeUtilisateur(db, id, "authenticated", (tx) =>
+        tx.query("select public.enregistrer_telechargement($1, $2, 20)", [id, rows[0].id]),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("refuse un document dont le thème n'est pas publié", async () => {
+    const id = await creerUtilisateur(db, "afi@exemple.tg");
+    const theme = await creerBrouillon(2, 1);
+    const { rows } = await db.query<{ id: string }>("select id from public.documents where theme_id = $1", [theme]);
+    await expect(
+      commeUtilisateur(db, null, "service_role", (tx) =>
+        tx.query("select public.enregistrer_telechargement($1, $2, 20)", [id, rows[0].id]),
+      ),
+    ).rejects.toThrow(/DOCUMENT_INDISPONIBLE/);
+  });
+});
