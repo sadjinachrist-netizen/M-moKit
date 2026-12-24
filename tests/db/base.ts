@@ -4,7 +4,7 @@ import path from "node:path";
 import { PGlite, type Transaction } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 
-const DOSSIER_SUPABASE = path.resolve(__dirname, "../../supabase");
+const DOSSIER_SUPABASE = path.resolve("supabase"); // lancé depuis la racine du projet
 
 /**
  * Le strict minimum de l'environnement Supabase pour exécuter nos migrations hors de Supabase :

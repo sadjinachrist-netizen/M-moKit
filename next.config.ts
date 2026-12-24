@@ -3,6 +3,8 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Les tests de parcours compilent à part, sans gêner un « npm run dev » ouvert.
+  distDir: process.env.DOSSIER_BUILD ?? ".next",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

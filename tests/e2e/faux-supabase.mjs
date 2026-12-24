@@ -1,15 +1,33 @@
-// Faux Supabase en mémoire pour les tests de parcours : l'authentification et les deux tables utiles au lot L3.
-// Aucun compte réel, aucun e-mail envoyé. Les règles SQL et RLS sont testées à part, dans tests/db.
+// Faux Supabase local pour les tests de parcours : authentification en mémoire, base PostgreSQL embarquée.
+// Aucun compte réel, aucun e-mail envoyé.
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 
+import { construireBase } from "../db/base.ts";
+import { repondre } from "./faux-postgrest.mjs";
+
 const PORT = Number(process.env.PORT ?? 54329);
 const comptes = new Map(); // email -> { id, email, motDePasse, confirme, meta }
-const profils = new Map(); // id -> profil
 const jetons = new Map(); // access_token ou refresh_token -> id
 const codes = new Map(); // code reçu par e-mail -> { id }
 const courriers = []; // { email, type, lien }
-let tentatives = []; // { email, reussie, tentee_le }
+
+// Trois thèmes de démonstration (seed.sql), plus de quoi remplir une deuxième page du catalogue.
+const db = await construireBase();
+await db.exec(`
+  insert into public.themes (domaine_id, titre, slug, resume, contexte, problematique, objectifs, niveau, duree_mois)
+  select (select id from public.domaines where slug = 'reseaux'), 'Supervision du réseau du campus ' || n, 'supervision-campus-' || n,
+         'Collecte des métriques et alertes.', 'Contexte.', 'Problématique ?', 'Superviser.', 'avance', 6
+  from generate_series(1, 13) n;
+  insert into public.approches (theme_id, ordre, titre, technologies)
+  select t.id, o, 'Approche ' || o, '{Zabbix}' from public.themes t, generate_series(1, 2) o where t.slug like 'supervision-%';
+  insert into public.documents (theme_id, type, titre, chemin, taille_ko)
+  select id, 'cahier_des_charges', 'Cahier des charges modèle', 'themes/' || id || '/cahier_des_charges.pdf', 300
+  from public.themes where slug like 'supervision-%';
+  update public.themes set statut = 'publie', publie_le = now() - interval '30 days' where slug like 'supervision-%';
+  insert into public.themes (domaine_id, titre, slug, resume)
+  select id, 'Brouillon à ne pas montrer', 'brouillon-secret', 'Manioc secret.' from public.domaines where slug = 'big-data';
+`);
 
 const b64 = (objet) => Buffer.from(JSON.stringify(objet)).toString("base64url");
 const parId = (id) => [...comptes.values()].find((c) => c.id === id);
@@ -26,11 +44,22 @@ function session(compte) {
   return { access_token: access, refresh_token: refresh, token_type: "bearer", expires_in: 3600, expires_at: exp, user: versUser(compte) };
 }
 
-function creer({ email, motDePasse, confirme = false, meta = {}, profil = {} }) {
+async function creer({ email, motDePasse, confirme = false, meta = {}, profil = {} }) {
   const compte = { id: randomUUID(), email, motDePasse, confirme, meta, creeLe: new Date().toISOString() };
   comptes.set(email, compte);
-  profils.set(compte.id, { id: compte.id, prenom: meta.prenom ?? "", nom: meta.nom ?? "", role: "etudiant", statut: "actif", etablissement: null, filiere: null, ville: null, ...profil });
+  await db.query("insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ($1, $2, $3, $4)", [
+    compte.id, email, confirme ? compte.creeLe : null, JSON.stringify(meta),
+  ]);
+  await modifierProfil(compte.id, profil);
   return compte;
+}
+
+/** Change le rôle ou le statut comme le ferait l'éditeur SQL de Supabase. */
+async function modifierProfil(id, { role = null, statut = null }) {
+  await db.query(
+    "update public.profils set role = coalesce($2::public.role_utilisateur, role), statut = coalesce($3::public.statut_compte, statut) where id = $1",
+    [id, role, statut],
+  );
 }
 
 function envoyer(compte, type, redirection) {
@@ -49,8 +78,9 @@ async function traiter(req, url, corps) {
   const moi = parId(jetons.get(jeton));
 
   // ---- commandes réservées aux tests
-  if (p === "/_test/compte") return [200, { id: creer(corps).id }];
-  if (p === "/_test/profil") return [200, Object.assign(profils.get(comptes.get(corps.email).id), corps.profil)];
+  if (p === "/_test/compte") return [200, { id: (await creer(corps)).id }];
+  if (p === "/_test/profil") return [200, await modifierProfil(comptes.get(corps.email).id, corps.profil)];
+  if (p === "/_test/sql") return [200, (await db.query(corps.sql, corps.valeurs)).rows];
   if (p === "/_test/courrier") return [200, courriers.filter((c) => c.email === q.get("email")).at(-1) ?? null];
   if (p === "/_test/existe") return [200, comptes.has(q.get("email"))];
 
@@ -58,7 +88,7 @@ async function traiter(req, url, corps) {
   if (p === "/auth/v1/signup") {
     const existant = comptes.get(corps.email);
     if (existant?.confirme) return [200, { ...versUser(existant), id: randomUUID(), identities: [] }];
-    const compte = existant ?? creer({ email: corps.email, motDePasse: corps.password, meta: corps.data });
+    const compte = existant ?? (await creer({ email: corps.email, motDePasse: corps.password, meta: corps.data }));
     envoyer(compte, "signup", q.get("redirect_to"));
     return [200, versUser(compte)];
   }
@@ -74,6 +104,7 @@ async function traiter(req, url, corps) {
       codes.delete(corps.auth_code);
       if (!compte) return refus(404, "flow_state_not_found", "invalid flow state");
       compte.confirme = true;
+      await db.query("update auth.users set email_confirmed_at = now() where id = $1", [compte.id]);
       return [200, session(compte)];
     }
     const compte = parId(jetons.get(corps.refresh_token));
@@ -98,25 +129,15 @@ async function traiter(req, url, corps) {
     if (!compte) return refus(404, "user_not_found", "User not found");
     if (req.method === "GET") return [200, versUser(compte)];
     comptes.delete(compte.email);
-    profils.delete(compte.id);
+    await db.query("delete from auth.users where id = $1", [compte.id]);
     return [200, {}];
   }
   if (p === "/auth/v1/.well-known/jwks.json") return [200, { keys: [] }];
 
-  // ---- tables
-  if (p === "/rest/v1/profils") {
-    const id = q.get("id")?.replace("eq.", "");
-    const visible = moi?.id === id ? profils.get(id) : undefined; // comme RLS : seulement sa propre ligne
-    if (req.method === "PATCH" && visible) Object.assign(visible, corps);
-    return [req.method === "PATCH" ? 204 : 200, req.method === "PATCH" ? null : visible ? [visible] : []];
-  }
-  if (p === "/rest/v1/tentatives_connexion") {
-    if (req.method === "POST") {
-      tentatives.unshift({ ...corps, tentee_le: new Date().toISOString() });
-      return [201, null];
-    }
-    const depuis = q.get("tentee_le").replace("gte.", "");
-    return [200, tentatives.filter((t) => t.email === q.get("email").replace("eq.", "") && t.tentee_le >= depuis).slice(0, Number(q.get("limit")))];
+  // ---- tables, vues et fonctions
+  if (p.startsWith("/rest/v1/")) {
+    const role = req.headers.apikey === "cle-secrete-de-test" ? "service_role" : moi ? "authenticated" : "anon";
+    return repondre(db, { role, uid: moi?.id }, req.method, url, corps);
   }
   return [404, { message: `non simulé : ${req.method} ${p}` }];
 }
@@ -124,8 +145,8 @@ async function traiter(req, url, corps) {
 createServer(async (req, res) => {
   let brut = "";
   for await (const morceau of req) brut += morceau;
-  const [statut, reponse] = await traiter(req, new URL(req.url, `http://localhost:${PORT}`), brut ? JSON.parse(brut) : {});
+  const [statut, reponse, entetes] = await traiter(req, new URL(req.url, `http://localhost:${PORT}`), brut ? JSON.parse(brut) : {});
   if (statut === 404 && reponse?.message) console.error(reponse.message);
-  res.writeHead(statut, { "content-type": "application/json" });
+  res.writeHead(statut, { "content-type": "application/json", ...entetes });
   res.end(statut === 204 ? undefined : JSON.stringify(reponse));
 }).listen(PORT, () => console.log(`Faux Supabase sur le port ${PORT}`));

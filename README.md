@@ -33,7 +33,7 @@ Réglages à faire dans Supabase, menu **Authentication** :
 
 ```bash
 npm test            # règles de gestion et base de données (PostgreSQL embarqué)
-npm run test:e2e    # parcours complets dans Chrome, contre un faux Supabase local (aucun compte réel)
+npm run test:e2e    # parcours complets dans Chrome, sur la version de production et une base locale (aucun compte réel)
 ```
 
 ## Base de données
@@ -74,7 +74,7 @@ where id = (select id from auth.users where email = 'votre-adresse@exemple.com')
 - [x] L1 · Socle : projet, charte graphique, structure
 - [x] L2 · Base de données
 - [x] L3 · Authentification
-- [ ] L4 · Catalogue
+- [x] L4 · Catalogue
 - [ ] L5 · Espace étudiant
 - [ ] L6 · Back-office contenu
 - [ ] L7 · Back-office suivi

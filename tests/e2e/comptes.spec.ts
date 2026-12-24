@@ -1,33 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const FAUX = "http://localhost:54329/_test";
-const MOT_DE_PASSE = "Memoire2026";
-
-let numero = 0;
-const nouvelEmail = () => `etudiant-${Date.now()}-${process.pid}-${numero++}@exemple.tg`;
-
-async function creerCompte(request: APIRequestContext, options: Record<string, unknown> = {}) {
-  const email = nouvelEmail();
-  await request.post(`${FAUX}/compte`, {
-    data: { email, motDePasse: MOT_DE_PASSE, confirme: true, meta: { prenom: "Afi", nom: "Koffi" }, ...options },
-  });
-  return email;
-}
+import { creerCompte, FAUX, MOT_DE_PASSE, nouvelEmail, remplirConnexion, seConnecter } from "./aides";
 
 const lienRecu = async (request: APIRequestContext, email: string) =>
   (await (await request.get(`${FAUX}/courrier`, { params: { email } })).json()).lien as string;
-
-async function remplirConnexion(page: Page, email: string, motDePasse = MOT_DE_PASSE) {
-  await page.getByLabel("Adresse e-mail").fill(email);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(motDePasse);
-  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-}
-
-async function seConnecter(page: Page, email: string) {
-  await page.goto("/connexion");
-  await remplirConnexion(page, email);
-  await expect(page).toHaveURL(/\/tableau-de-bord$/);
-}
 
 const alerte = (page: Page) => page.getByRole("main").getByRole("alert");
 
@@ -166,7 +142,7 @@ test("mot de passe oublié : lien, nouveau mot de passe, reconnexion (CU-04)", a
 test("profil : modification puis suppression du compte (CU-05, RG-15)", async ({ page, request }) => {
   const email = await creerCompte(request);
   await seConnecter(page, email);
-  await page.getByRole("link", { name: "Profil", exact: true }).click();
+  await page.getByRole("link", { name: "Mon profil", exact: true }).click();
   await page.getByLabel("Établissement").fill("Université de Lomé");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("Profil enregistré.")).toBeVisible();

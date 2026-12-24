@@ -2,21 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Catalogue et Favoris s'ajouteront ici avec les lots L4 et L5.
+// Le profil s'ouvre par la pastille d'initiales. Favoris s'ajoutera ici avec le lot L5.
 const LIENS = [
-  { href: "/tableau-de-bord", libelle: "Tableau de bord" },
-  { href: "/profil", libelle: "Profil" },
+  { href: "/tableau-de-bord", libelle: "Tableau de bord", pages: ["/tableau-de-bord"] },
+  { href: "/catalogue", libelle: "Catalogue", pages: ["/catalogue", "/themes/"] },
 ];
 
-export function Navigation() {
-  const chemin = usePathname();
+function Liens({ chemin }: { chemin: string }) {
   return (
     <nav aria-label="Navigation principale" className="flex w-full gap-1.5 sm:w-auto">
-      {LIENS.map(({ href, libelle }) => {
-        const actif = chemin === href;
+      {LIENS.map(({ href, libelle, pages }) => {
+        const actif = pages.some((page) => chemin.startsWith(page));
         return (
           <Link
             key={href}
@@ -32,5 +32,18 @@ export function Navigation() {
         );
       })}
     </nav>
+  );
+}
+
+function LiensActifs() {
+  return <Liens chemin={usePathname()} />;
+}
+
+/** L'adresse d'une fiche n'est connue qu'à la requête : le menu s'affiche d'abord sans lien actif. */
+export function Navigation() {
+  return (
+    <Suspense fallback={<Liens chemin="" />}>
+      <LiensActifs />
+    </Suspense>
   );
 }
