@@ -2,7 +2,8 @@
 // embarqué : migrations, droits et politiques RLS s'appliquent comme en production.
 
 const nom = (s) => `"${s.trim().replaceAll('"', "")}"`;
-const texte = (v) => `'${String(v).replaceAll("'", "''")}'`;
+const texte = (v) =>
+  v === null ? "null" : `'${(typeof v === "object" ? JSON.stringify(v) : String(v)).replaceAll("'", "''")}'`;
 
 /** Découpe sur les virgules qui ne sont ni entre parenthèses ni entre guillemets. */
 function decouper(s) {
@@ -46,7 +47,7 @@ function condition(colonne, expression) {
   return `${nom(colonne)} ${comparaison} ${texte(nue)}`;
 }
 
-const RESERVES = new Set(["select", "order", "limit", "offset", "or", "columns"]);
+const RESERVES = new Set(["select", "order", "limit", "offset", "or", "columns", "on_conflict"]);
 
 function filtre(q) {
   const conditions = [...q].filter(([cle]) => !RESERVES.has(cle)).map(([cle, valeur]) => condition(cle, valeur));
@@ -73,7 +74,9 @@ export async function repondre(db, { role, uid }, methode, url, corps) {
       }
       const table = `public.${nom(chemin)}`;
       if (methode === "POST") {
-        await tx.query(`insert into ${table} (${Object.keys(corps).map(nom)}) values (${Object.values(corps).map(texte)})`);
+        const cle = q.get("on_conflict");
+        const siConflit = cle ? ` on conflict (${cle}) do update set ${Object.keys(corps).map((c) => `${nom(c)} = excluded.${nom(c)}`)}` : "";
+        await tx.query(`insert into ${table} (${Object.keys(corps).map(nom)}) values (${Object.values(corps).map(texte)})${siConflit}`);
         return [201, null];
       }
       if (methode === "DELETE") {
@@ -98,6 +101,6 @@ export async function repondre(db, { role, uid }, methode, url, corps) {
     });
   } catch (erreur) {
     console.error(`${methode} ${url.pathname}${url.search} : ${erreur.message}`);
-    return [{ 42501: 403, 23505: 409 }[erreur.code] ?? 400, { code: erreur.code, message: erreur.message }];
+    return [{ 42501: 403, 23503: 409, 23505: 409 }[erreur.code] ?? 400, { code: erreur.code, message: erreur.message, details: erreur.detail ?? null }];
   }
 }

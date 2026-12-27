@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ThemeCarte } from "./catalogue";
+import { TYPES_DOCUMENT, type TypeDocument } from "@/lib/catalogue/documents";
 
-export type TypeDocument = "cahier_des_charges" | "cahier_analyse" | "cahier_conception" | "document_strategique";
+import type { ThemeCarte } from "./catalogue";
 
 export type Approche = {
   id: string;
@@ -29,7 +29,7 @@ export type FicheTheme = ThemeCarte & {
   ressources: Ressource[];
 };
 
-const ORDRE_DOCUMENTS: TypeDocument[] = ["cahier_des_charges", "cahier_analyse", "cahier_conception", "document_strategique"];
+const ORDRE_DOCUMENTS: TypeDocument[] = TYPES_DOCUMENT.map(({ type }) => type);
 
 /** Fiche complète d'un thème publié, ou null s'il n'existe pas ou n'est pas visible. */
 export async function lireTheme(supabase: SupabaseClient, slug: string): Promise<FicheTheme | null> {

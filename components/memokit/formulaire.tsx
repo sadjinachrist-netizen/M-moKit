@@ -9,33 +9,64 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-type ChampProps = ComponentProps<"input"> & { libelle: string; erreur?: string; aide?: string; action?: ReactNode };
+type Habillage = { libelle: string; erreur?: string; aide?: string; action?: ReactNode };
+type ChampProps = ComponentProps<"input"> & Habillage;
 
-export function Champ({ libelle, erreur, aide, action, className, children, ...props }: ChampProps) {
-  const id = useId();
+const saisieLongue =
+  "w-full rounded-lg border border-input bg-white px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
+
+const liaisons = (id: string, { erreur, aide }: Pick<Habillage, "erreur" | "aide">) => ({
+  id,
+  "aria-invalid": erreur ? true : undefined,
+  "aria-describedby": (erreur ?? aide) ? `${id}-note` : undefined,
+});
+
+/** Libellé au-dessus, erreur ou aide au-dessous. */
+export function Etiquette({ id, libelle, erreur, aide, action, children }: Habillage & { id: string; children: ReactNode }) {
   const note = erreur ?? aide;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor={id}>{libelle}</Label>
         {action}
       </div>
-      <div className="relative">
-        <Input
-          id={id}
-          aria-invalid={erreur ? true : undefined}
-          aria-describedby={note ? `${id}-note` : undefined}
-          className={cn("h-12 bg-white px-3.5 md:text-base", className)}
-          {...props}
-        />
-        {children}
-      </div>
+      {children}
       {note && (
         <p id={`${id}-note`} className={cn("text-sm", erreur ? "font-medium text-destructive" : "text-muted-foreground")}>
           {note}
         </p>
       )}
     </div>
+  );
+}
+
+export function Champ({ libelle, erreur, aide, action, className, children, ...props }: ChampProps) {
+  const id = useId();
+  return (
+    <Etiquette {...{ id, libelle, erreur, aide, action }}>
+      <div className="relative">
+        <Input {...liaisons(id, { erreur, aide })} className={cn("h-12 bg-white px-3.5 md:text-base", className)} {...props} />
+        {children}
+      </div>
+    </Etiquette>
+  );
+}
+
+export function ChampTexte({ libelle, erreur, aide, className, ...props }: ComponentProps<"textarea"> & Habillage) {
+  const id = useId();
+  return (
+    <Etiquette {...{ id, libelle, erreur, aide }}>
+      <textarea rows={4} {...liaisons(id, { erreur, aide })} className={cn(saisieLongue, "py-2.5", className)} {...props} />
+    </Etiquette>
+  );
+}
+
+export function ChampListe({ libelle, erreur, aide, className, ...props }: ComponentProps<"select"> & Habillage) {
+  const id = useId();
+  return (
+    <Etiquette {...{ id, libelle, erreur, aide }}>
+      <select {...liaisons(id, { erreur, aide })} className={cn(saisieLongue, "h-12", className)} {...props} />
+    </Etiquette>
   );
 }
 

@@ -10,21 +10,16 @@ import { BoutonFavori } from "@/components/memokit/favori";
 import { Signalement } from "@/components/memokit/signalement";
 import { LienTelechargement, RefusTelechargement } from "@/components/memokit/telechargement";
 import { utilisateurCourant } from "@/lib/auth/utilisateur";
+import { TYPES_DOCUMENT } from "@/lib/catalogue/documents";
 import { adresseCatalogue } from "@/lib/catalogue/filtres";
 import { enListe, formaterTaille, pluriel } from "@/lib/catalogue/textes";
 import { lireIdsFavoris } from "@/lib/queries/espace";
-import { lireTheme, type Approche, type FicheTheme, type TypeDocument } from "@/lib/queries/theme";
+import { lireTheme, type Approche, type FicheTheme } from "@/lib/queries/theme";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { messageRefus } from "@/lib/telechargement/regles";
 import { cn } from "@/lib/utils";
 
-const CONTENU_DOCUMENT: Record<TypeDocument, string> = {
-  cahier_des_charges: "Contexte, besoins, contraintes",
-  cahier_analyse: "Cas d’utilisation, classes, séquences",
-  cahier_conception: "Architecture, données, choix techniques",
-  document_strategique: "Note de cadrage, faisabilité, planning",
-};
 const EN_LETTRES = ["", "Une approche possible", "Deux approches possibles", "Trois approches possibles"];
 
 /** Une seule lecture par requête, partagée par le titre de l'onglet et la page. */
@@ -106,7 +101,7 @@ function Documents({ documents, refus }: Pick<FicheTheme, "documents"> & { refus
             <div className="min-w-0 flex-[1_1_12rem]">
               <p className="font-semibold">{titre}</p>
               <p className="text-sm text-muted-foreground">
-                {CONTENU_DOCUMENT[type]} · PDF, {formaterTaille(taille_ko)}
+                {TYPES_DOCUMENT.find((modele) => modele.type === type)?.contenu} · PDF, {formaterTaille(taille_ko)}
               </p>
             </div>
             <LienTelechargement id={id} titre={titre} />

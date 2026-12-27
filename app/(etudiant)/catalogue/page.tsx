@@ -6,7 +6,7 @@ import { FiltresCatalogue } from "@/components/memokit/filtres-catalogue";
 import { Pagination } from "@/components/memokit/pagination";
 import { TitrePage } from "@/components/memokit/titre-page";
 import { utilisateurCourant } from "@/lib/auth/utilisateur";
-import { lireFiltres } from "@/lib/catalogue/filtres";
+import { adresseCatalogue, lireFiltres } from "@/lib/catalogue/filtres";
 import { pluriel } from "@/lib/catalogue/textes";
 import { lireCatalogue, lireDomaines, THEMES_PAR_PAGE } from "@/lib/queries/catalogue";
 import { lireIdsFavoris } from "@/lib/queries/espace";
@@ -33,7 +33,7 @@ async function Resultats({ searchParams }: Parametres) {
           <p className="max-w-md text-muted-foreground">Essaie avec moins de mots, ou retire un filtre.</p>
         </div>
       )}
-      <Pagination filtres={filtres} page={page} nbPages={Math.ceil(total / THEMES_PAR_PAGE)} />
+      <Pagination lien={(n) => adresseCatalogue({ ...filtres, page: n })} page={page} nbPages={Math.ceil(total / THEMES_PAR_PAGE)} />
     </section>
   );
 }

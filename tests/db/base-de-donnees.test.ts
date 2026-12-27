@@ -323,3 +323,85 @@ describe("Signalements (RG-18)", () => {
     expect([await vus(afi), await vus(komi), await vus(admin)]).toEqual([1, 0, 1]);
   });
 });
+
+describe("Back-office : enregistrement d'une fiche (CU-15)", () => {
+  const approche = (titre: string, technologies: string[] = []) => ({ titre, description: "D", technologies, livrables: "L", points_forts: "P" });
+  const fiche = (surcharge: Record<string, unknown> = {}) => ({
+    titre: "Œuvres & Réseaux : l'été à Lomé",
+    domaine_id: 4,
+    niveau: null,
+    duree_mois: null,
+    tags: ["Mobile", "nouveau tag"],
+    resume: " ",
+    contexte: "",
+    problematique: "",
+    objectifs: "",
+    prerequis: "",
+    plan_type: "",
+    pistes_extension: "",
+    approches: [approche("Première", ["Zabbix", "SNMP, v3"]), approche("Deuxième")],
+    ressources: [{ titre: "Doc", url: "https://exemple.tg", type: "documentation" }],
+    ...surcharge,
+  });
+  const enregistrer = (acteur: string, id: string | null, contenu: object) =>
+    commeUtilisateur(db, acteur, "authenticated", async (tx) =>
+      (await tx.query<{ id: string }>("select public.enregistrer_theme($1, $2) as id", [id, JSON.stringify(contenu)])).rows[0].id,
+    );
+  const lire = async (id: string) =>
+    (
+      await db.query<Record<string, unknown>>(
+        `select t.slug, t.statut, t.resume,
+                (select array_agg(a.titre order by a.ordre) from public.approches a where a.theme_id = t.id) as approches,
+                (select a.technologies from public.approches a where a.theme_id = t.id and a.ordre = 1) as technologies,
+                (select count(*)::int from public.ressources r where r.theme_id = t.id) as ressources,
+                (select array_agg(g.libelle order by g.libelle) from public.theme_tags tt join public.tags g on g.id = tt.tag_id where tt.theme_id = t.id) as tags
+         from public.themes t where t.id = $1`,
+        [id],
+      )
+    ).rows[0];
+
+  it("crée un brouillon, puis remplace tout son contenu", async () => {
+    const admin = await creerAdmin(db);
+    const id = await enregistrer(admin, null, fiche());
+    expect(await lire(id)).toEqual({
+      slug: "oeuvres-reseaux-l-ete-a-lome",
+      statut: "brouillon",
+      resume: null,
+      approches: ["Première", "Deuxième"],
+      technologies: ["Zabbix", "SNMP, v3"],
+      ressources: 1,
+      tags: ["mobile", "nouveau tag"],
+    });
+    await enregistrer(admin, id, fiche({ titre: "Un tout autre titre", tags: ["mobile"], approches: [approche("Deuxième")], ressources: [] }));
+    expect(await lire(id)).toMatchObject({ slug: "un-tout-autre-titre", approches: ["Deuxième"], ressources: 0, tags: ["mobile"] });
+    const jumeau = await enregistrer(admin, null, fiche({ titre: "Un tout autre titre" }));
+    expect((await lire(jumeau)).slug).toBe("un-tout-autre-titre-2");
+  });
+
+  it("refuse un étudiant et un thème inexistant", async () => {
+    const afi = await creerUtilisateur(db, "afi@exemple.tg");
+    const admin = await creerAdmin(db);
+    await expect(enregistrer(afi, null, fiche())).rejects.toThrow(/ACCES_REFUSE/);
+    await expect(enregistrer(afi, THEMES.manioc, fiche())).rejects.toThrow(/ACCES_REFUSE/);
+    await expect(enregistrer(admin, "99999999-9999-4999-8999-999999999999", fiche())).rejects.toThrow(/THEME_INTROUVABLE/);
+  });
+
+  it("garde l'adresse et l'intégrité d'un thème publié (RG-05)", async () => {
+    const admin = await creerAdmin(db);
+    const complete = fiche({ niveau: "debutant", duree_mois: 3, resume: "R", contexte: "C", problematique: "P", objectifs: "O" });
+    await enregistrer(admin, THEMES.manioc, complete);
+    expect(await lire(THEMES.manioc)).toMatchObject({ slug: "detection-maladies-manioc-vision-ia", statut: "publie", approches: ["Première", "Deuxième"] });
+
+    await expect(enregistrer(admin, THEMES.manioc, { ...complete, approches: [approche("Seule")] })).rejects.toThrow(/THEME_INCOMPLET/);
+    await expect(enregistrer(admin, THEMES.manioc, { ...complete, contexte: " " })).rejects.toThrow(/THEME_INCOMPLET/);
+    expect(await lire(THEMES.manioc)).toMatchObject({ approches: ["Première", "Deuxième"] }); // rien n'est à moitié enregistré
+
+    const supprimer = (condition: string) =>
+      commeUtilisateur(db, admin, "authenticated", (tx) => tx.query(`delete from public.documents where theme_id = $1 ${condition}`, [THEMES.manioc]));
+    await supprimer("and type <> 'cahier_analyse'");
+    await expect(supprimer("")).rejects.toThrow(/THEME_INCOMPLET/);
+    await db.query("update public.themes set statut = 'depublie' where id = $1", [THEMES.manioc]);
+    await supprimer("");
+    await commeUtilisateur(db, admin, "authenticated", (tx) => tx.query("delete from public.themes where id = $1", [THEMES.manioc]));
+  });
+});

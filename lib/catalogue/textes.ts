@@ -26,4 +26,14 @@ export function formaterJour(date: string, maintenant: Date) {
   return quand.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: annee, timeZone: "UTC" });
 }
 
+/** « Génie logiciel » devient « genie-logiciel » : l'adresse d'un domaine. */
+export const enAdresse = (texte: string) =>
+  texte
+    .replace(/œ/gi, "oe")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;

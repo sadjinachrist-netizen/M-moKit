@@ -1,26 +1,34 @@
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { Logo } from "@/components/memokit/logo";
 import { Navigation } from "@/components/memokit/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { seDeconnecter } from "@/lib/actions/compte";
 import { utilisateurCourant } from "@/lib/auth/utilisateur";
+import { cn } from "@/lib/utils";
 
 const cercle = "flex size-10 items-center justify-center rounded-full bg-sarcelle-pale text-sm font-bold text-sarcelle-texte";
 
 async function Avatar() {
-  const { prenom, nom, email } = await utilisateurCourant();
+  const { prenom, nom, email, role } = await utilisateurCourant();
   const initiales = `${prenom.charAt(0)}${nom.charAt(0)}` || email.charAt(0);
   return (
-    <Link
-      href="/profil"
-      aria-label="Mon profil"
-      className={`${cercle} uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
-    >
-      {initiales}
-    </Link>
+    <>
+      {role === "admin" && (
+        <Link href="/admin" aria-label="Administration" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-10")}>
+          <Settings aria-hidden="true" />
+        </Link>
+      )}
+      <Link
+        href="/profil"
+        aria-label="Mon profil"
+        className={`${cercle} uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
+      >
+        {initiales}
+      </Link>
+    </>
   );
 }
 

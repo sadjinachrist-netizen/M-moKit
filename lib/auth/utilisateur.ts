@@ -6,6 +6,8 @@ import { cache } from "react";
 
 import { createClient } from "@/lib/supabase/server";
 
+import { ACCUEIL_CONNECTE } from "./chemins";
+
 export type Utilisateur = {
   id: string;
   email: string;
@@ -46,3 +48,10 @@ export const utilisateurCourant = cache(async (): Promise<Utilisateur> => {
     ville: profil.ville,
   };
 });
+
+/** RG-16 : l'admin connecté. Un étudiant est renvoyé vers son tableau de bord. */
+export async function adminCourant() {
+  const utilisateur = await utilisateurCourant();
+  if (utilisateur.role !== "admin") redirect(ACCUEIL_CONNECTE);
+  return utilisateur;
+}

@@ -12,6 +12,8 @@ const jetons = new Map(); // access_token ou refresh_token -> id
 const codes = new Map(); // code reçu par e-mail -> { id }
 const courriers = []; // { email, type, lien }
 const absents = new Set(); // chemins des PDF référencés mais jamais téléversés
+const envoyes = new Map(); // chemin -> contenu des PDF téléversés pendant les tests
+const PDF_MODELE = Buffer.from("%PDF-1.4\n%%EOF");
 
 // Trois thèmes de démonstration (seed.sql), plus de quoi remplir une deuxième page du catalogue.
 const db = await construireBase();
@@ -84,6 +86,7 @@ async function traiter(req, url, corps) {
   if (p === "/_test/sql") return [200, (await db.query(corps.sql, corps.valeurs)).rows];
   if (p === "/_test/courrier") return [200, courriers.filter((c) => c.email === q.get("email")).at(-1) ?? null];
   if (p === "/_test/pdf-absent") return [200, { nb: absents.add(corps.chemin).size }];
+  if (p === "/_test/fichiers") return [200, [...envoyes.keys()].filter((chemin) => chemin.includes(q.get("theme")))];
   if (p === "/_test/existe") return [200, comptes.has(q.get("email"))];
 
   // ---- authentification
@@ -140,12 +143,36 @@ async function traiter(req, url, corps) {
   const signature = "/storage/v1/object/sign/documents/";
   if (p.startsWith(signature)) {
     if (req.method === "GET") {
-      return [200, Buffer.from("%PDF-1.4\n%%EOF"), { "content-type": "application/pdf", "content-disposition": `attachment; filename="${q.get("download")}"` }];
+      const contenu = envoyes.get(p.slice(signature.length)) ?? PDF_MODELE;
+      const entetes = { "content-type": "application/pdf", "content-disposition": `attachment; filename="${q.get("download")}"` };
+      if (!req.headers.range) return [200, contenu, entetes];
+      return [206, contenu.subarray(0, 8), { ...entetes, "content-range": `bytes 0-7/${contenu.length}` }];
     }
     if (req.headers.apikey !== "cle-secrete-de-test") return refus(403, "Unauthorized", "new row violates row-level security policy");
     const chemin = p.slice(signature.length);
     if (absents.has(chemin)) return [400, { statusCode: "404", error: "not_found", message: "Object not found" }];
     return [200, { signedURL: `/object/sign/documents/${chemin}?token=duree-${corps.expiresIn}` }];
+  }
+
+  const envoi = "/storage/v1/object/upload/sign/documents/";
+  if (p.startsWith(envoi)) {
+    const chemin = p.slice(envoi.length);
+    if (req.method === "POST") {
+      if (req.headers.apikey !== "cle-secrete-de-test") return refus(403, "Unauthorized", "new row violates row-level security policy");
+      return [200, { url: `/object/upload/sign/documents/${chemin}?token=envoi` }];
+    }
+    if (q.get("token") !== "envoi") return refus(400, "InvalidJWT", "jwt malformed");
+    envoyes.set(chemin, corps);
+    return [200, { Key: `documents/${chemin}` }];
+  }
+  if (p === "/storage/v1/object/list/documents") {
+    const { rows } = await db.query("select chemin from public.documents where chemin like $1", [`${corps.prefix}/%`]);
+    const presents = new Set([...rows.map((r) => r.chemin).filter((c) => !absents.has(c)), ...[...envoyes.keys()].filter((c) => c.startsWith(`${corps.prefix}/`))]);
+    return [200, [...presents].map((chemin) => ({ name: chemin.split("/").at(-1) }))];
+  }
+  if (p === "/storage/v1/object/documents" && req.method === "DELETE") {
+    corps.prefixes.forEach((chemin) => envoyes.delete(chemin));
+    return [200, []];
   }
 
   // ---- tables, vues et fonctions
@@ -157,10 +184,15 @@ async function traiter(req, url, corps) {
 }
 
 createServer(async (req, res) => {
-  let brut = "";
-  for await (const morceau of req) brut += morceau;
-  const [statut, reponse, entetes] = await traiter(req, new URL(req.url, `http://localhost:${PORT}`), brut ? JSON.parse(brut) : {});
+  // Le navigateur envoie les PDF directement au stockage, depuis l'adresse du site.
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+  if (req.method === "OPTIONS") return res.writeHead(204, cors).end();
+  const morceaux = [];
+  for await (const morceau of req) morceaux.push(morceau);
+  const brut = Buffer.concat(morceaux);
+  const corps = req.headers["content-type"] === "application/pdf" ? brut : brut.length ? JSON.parse(brut.toString()) : {};
+  const [statut, reponse, entetes] = await traiter(req, new URL(req.url, `http://localhost:${PORT}`), corps);
   if (statut === 404 && reponse?.message) console.error(reponse.message);
-  res.writeHead(statut, { "content-type": "application/json", ...entetes });
+  res.writeHead(statut, { "content-type": "application/json", ...cors, ...entetes });
   res.end(statut === 204 ? undefined : Buffer.isBuffer(reponse) ? reponse : JSON.stringify(reponse));
 }).listen(PORT, () => console.log(`Faux Supabase sur le port ${PORT}`));
