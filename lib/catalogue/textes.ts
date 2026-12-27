@@ -15,4 +15,15 @@ export function enListe(texte: string | null): string[] {
 export const formaterTaille = (ko: number) =>
   ko < 1024 ? `${ko} Ko` : `${(ko / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
 
+/** « Aujourd’hui », « Hier », sinon « 8 nov. » (avec l'année si elle a changé). Dates à l'heure de Lomé (UTC). */
+export function formaterJour(date: string, maintenant: Date) {
+  const jour = (d: Date) => Math.floor(d.getTime() / 86_400_000);
+  const quand = new Date(date);
+  const ecart = jour(maintenant) - jour(quand);
+  if (ecart === 0) return "Aujourd’hui";
+  if (ecart === 1) return "Hier";
+  const annee = quand.getUTCFullYear() === maintenant.getUTCFullYear() ? undefined : "numeric";
+  return quand.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: annee, timeZone: "UTC" });
+}
+
 export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;

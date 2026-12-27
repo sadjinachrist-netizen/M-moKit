@@ -300,3 +300,26 @@ describe("Documents et téléchargements", () => {
     ).rejects.toThrow(/DOCUMENT_INDISPONIBLE/);
   });
 });
+
+describe("Signalements (RG-18)", () => {
+  const signaler = (acteur: string, auteur: string, statut: string) =>
+    commeUtilisateur(db, acteur, "authenticated", (tx) =>
+      tx.query("insert into public.signalements (theme_id, utilisateur_id, motif, statut) values ($1, $2, 'erreur', $3)", [
+        THEMES.manioc,
+        auteur,
+        statut,
+      ]),
+    );
+
+  it("n'accepte qu'un signalement ouvert, à son propre nom, visible de son auteur et de l'admin", async () => {
+    const afi = await creerUtilisateur(db, "afi@exemple.tg");
+    const komi = await creerUtilisateur(db, "komi@exemple.tg");
+    const admin = await creerAdmin(db);
+    await signaler(afi, afi, "ouvert");
+    await expect(signaler(afi, komi, "ouvert")).rejects.toThrow(/row-level security/);
+    await expect(signaler(afi, afi, "traite")).rejects.toThrow(/row-level security/);
+    const vus = (id: string) =>
+      commeUtilisateur(db, id, "authenticated", async (tx) => (await tx.query("select 1 from public.signalements")).rows.length);
+    expect([await vus(afi), await vus(komi), await vus(admin)]).toEqual([1, 0, 1]);
+  });
+});

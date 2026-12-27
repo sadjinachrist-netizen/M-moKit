@@ -103,6 +103,13 @@ export async function lireDomaines(supabase: SupabaseClient): Promise<DomaineCom
   }));
 }
 
+/** Cartes des thèmes demandés, s'ils sont publiés. L'ordre n'est pas garanti. */
+export async function lireCartes(supabase: SupabaseClient, ids: string[]): Promise<ThemeCarte[]> {
+  const { data, error } = await supabase.from("vue_catalogue").select(COLONNES_CARTE).in("id", ids);
+  if (error) throw echec("Lecture des thèmes impossible", error);
+  return data as ThemeCarte[];
+}
+
 export async function lireNouveauxThemes(supabase: SupabaseClient, nombre: number): Promise<ThemeCarte[]> {
   const { data, error } = await supabase
     .from("vue_catalogue")

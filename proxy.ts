@@ -51,6 +51,11 @@ export async function proxy(request: NextRequest) {
 
     // RG-14 : un compte suspendu est déconnecté dès la requête suivante.
     if (!error && profil?.statut !== "actif") {
+      // Un lien préchargé en arrière-plan ne ferme pas la session : l'étudiant perdrait l'explication. Refusé ici, il est
+      // redemandé comme une vraie page au clic, et c'est elle qui déconnecte.
+      if (request.method === "GET" && request.headers.get("sec-fetch-dest") === "empty") {
+        return new NextResponse(null, { status: 403 });
+      }
       await supabase.auth.signOut({ scope: "local" });
       return rediriger("/connexion", { erreur: "suspendu" });
     }

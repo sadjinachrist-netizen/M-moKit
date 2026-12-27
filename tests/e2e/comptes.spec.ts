@@ -103,7 +103,9 @@ test("un compte suspendu est déconnecté à la requête suivante (T-13)", async
   const email = await creerCompte(request);
   await seConnecter(page, email);
   await request.post(`${FAUX}/profil`, { data: { email, profil: { statut: "suspendu" } } });
-  await page.goto("/profil");
+  // Un préchargement en arrière-plan ne doit pas fermer la session avant que l'étudiant ait vu l'explication.
+  expect(await page.evaluate(async () => (await fetch("/catalogue")).status)).toBe(403);
+  await page.getByRole("link", { name: "Favoris", exact: true }).click();
   await expect(page).toHaveURL(/\/connexion\?erreur=suspendu$/);
   await expect(alerte(page)).toContainText("Ce compte est suspendu.");
   await remplirConnexion(page, email);

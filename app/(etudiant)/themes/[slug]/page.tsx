@@ -6,12 +6,17 @@ import { after } from "next/server";
 import { cache, Suspense } from "react";
 
 import { libelleNiveau, PuceDomaine, Repere, Technologie } from "@/components/memokit/etiquettes";
+import { BoutonFavori } from "@/components/memokit/favori";
+import { Signalement } from "@/components/memokit/signalement";
+import { LienTelechargement, RefusTelechargement } from "@/components/memokit/telechargement";
 import { utilisateurCourant } from "@/lib/auth/utilisateur";
 import { adresseCatalogue } from "@/lib/catalogue/filtres";
 import { enListe, formaterTaille, pluriel } from "@/lib/catalogue/textes";
+import { lireIdsFavoris } from "@/lib/queries/espace";
 import { lireTheme, type Approche, type FicheTheme, type TypeDocument } from "@/lib/queries/theme";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { messageRefus } from "@/lib/telechargement/regles";
 import { cn } from "@/lib/utils";
 
 const CONTENU_DOCUMENT: Record<TypeDocument, string> = {
@@ -88,26 +93,26 @@ function CarteApproche({ approche, lettre }: { approche: Approche; lettre: strin
   );
 }
 
-function Documents({ documents }: Pick<FicheTheme, "documents">) {
+function Documents({ documents, refus }: Pick<FicheTheme, "documents"> & { refus: string | null }) {
   return (
     <Bloc titre="Documents modèles" id="documents">
+      {refus && <RefusTelechargement>{refus}</RefusTelechargement>}
       <ul className="divide-y border-y">
         {documents.map(({ id, titre, type, taille_ko }) => (
-          <li key={id} className="flex items-center gap-3.5 py-3">
+          <li key={id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 py-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-ambre-pale text-[#8a5a00]">
               <FileText aria-hidden="true" className="size-5" />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-[1_1_12rem]">
               <p className="font-semibold">{titre}</p>
               <p className="text-sm text-muted-foreground">
                 {CONTENU_DOCUMENT[type]} · PDF, {formaterTaille(taille_ko)}
               </p>
             </div>
+            <LienTelechargement id={id} titre={titre} />
           </li>
         ))}
       </ul>
-      {/* Le bouton de téléchargement (quota, lien signé) arrive avec le lot L5. */}
-      <p className="text-sm text-muted-foreground">Le téléchargement ouvre bientôt.</p>
       <p className="rounded-lg bg-ambre-pale px-3.5 py-3 text-sm text-[#5b4300]">
         Ces documents sont des modèles à adapter, pas un mémoire à recopier.
       </p>
@@ -115,10 +120,11 @@ function Documents({ documents }: Pick<FicheTheme, "documents">) {
   );
 }
 
-async function Fiche({ params }: Pick<PageProps<"/themes/[slug]">, "params">) {
-  const [{ slug }, utilisateur] = await Promise.all([params, utilisateurCourant()]);
-  const fiche = await theme(slug);
+async function Fiche({ params, searchParams }: PageProps<"/themes/[slug]">) {
+  const [{ slug }, { telechargement }, utilisateur] = await Promise.all([params, searchParams, utilisateurCourant()]);
+  const [fiche, favoris] = await Promise.all([theme(slug), lireIdsFavoris(await createClient(), utilisateur.id)]);
   if (!fiche) notFound();
+  const favori = favoris.includes(fiche.id);
   after(() => noterConsultation(utilisateur.id, fiche.id));
 
   const prerequis = enListe(fiche.prerequis);
@@ -153,6 +159,7 @@ async function Fiche({ params }: Pick<PageProps<"/themes/[slug]">, "params">) {
           <Repere className="bg-white">{fiche.duree_mois} mois</Repere>
           {fiche.tags.length > 0 && <span className="text-sm text-muted-foreground">Tags : {fiche.tags.join(" · ")}</span>}
         </div>
+        <BoutonFavori theme={fiche} favori={favori} className="lg:hidden" />
       </header>
 
       <nav
@@ -199,11 +206,12 @@ async function Fiche({ params }: Pick<PageProps<"/themes/[slug]">, "params">) {
               <Liste elements={pistes} />
             </Bloc>
           )}
-          <Documents documents={fiche.documents} />
+          <Documents documents={fiche.documents} refus={messageRefus(telechargement)} />
         </div>
 
         <aside className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
           <div className="flex flex-col gap-3 rounded-xl border bg-white p-5">
+            <BoutonFavori theme={fiche} favori={favori} className="hidden lg:block" />
             <a
               href="#documents"
               className="hidden h-12 items-center justify-center rounded-lg bg-ambre font-bold text-marine outline-none hover:bg-ambre/85 focus-visible:ring-3 focus-visible:ring-ring/50 lg:flex"
@@ -245,16 +253,17 @@ async function Fiche({ params }: Pick<PageProps<"/themes/[slug]">, "params">) {
               </ul>
             </Bloc>
           )}
+          <Signalement idTheme={fiche.id} />
         </aside>
       </div>
     </article>
   );
 }
 
-export default function PageTheme({ params }: PageProps<"/themes/[slug]">) {
+export default function PageTheme(props: PageProps<"/themes/[slug]">) {
   return (
     <Suspense fallback={<div aria-hidden="true" className="h-[70vh] animate-pulse rounded-xl border bg-white" />}>
-      <Fiche params={params} />
+      <Fiche {...props} />
     </Suspense>
   );
 }

@@ -11,6 +11,7 @@ const comptes = new Map(); // email -> { id, email, motDePasse, confirme, meta }
 const jetons = new Map(); // access_token ou refresh_token -> id
 const codes = new Map(); // code reçu par e-mail -> { id }
 const courriers = []; // { email, type, lien }
+const absents = new Set(); // chemins des PDF référencés mais jamais téléversés
 
 // Trois thèmes de démonstration (seed.sql), plus de quoi remplir une deuxième page du catalogue.
 const db = await construireBase();
@@ -82,6 +83,7 @@ async function traiter(req, url, corps) {
   if (p === "/_test/profil") return [200, await modifierProfil(comptes.get(corps.email).id, corps.profil)];
   if (p === "/_test/sql") return [200, (await db.query(corps.sql, corps.valeurs)).rows];
   if (p === "/_test/courrier") return [200, courriers.filter((c) => c.email === q.get("email")).at(-1) ?? null];
+  if (p === "/_test/pdf-absent") return [200, { nb: absents.add(corps.chemin).size }];
   if (p === "/_test/existe") return [200, comptes.has(q.get("email"))];
 
   // ---- authentification
@@ -134,6 +136,18 @@ async function traiter(req, url, corps) {
   }
   if (p === "/auth/v1/.well-known/jwks.json") return [200, { keys: [] }];
 
+  // ---- fichiers : le lien signé porte sa durée, pour que les tests puissent la vérifier
+  const signature = "/storage/v1/object/sign/documents/";
+  if (p.startsWith(signature)) {
+    if (req.method === "GET") {
+      return [200, Buffer.from("%PDF-1.4\n%%EOF"), { "content-type": "application/pdf", "content-disposition": `attachment; filename="${q.get("download")}"` }];
+    }
+    if (req.headers.apikey !== "cle-secrete-de-test") return refus(403, "Unauthorized", "new row violates row-level security policy");
+    const chemin = p.slice(signature.length);
+    if (absents.has(chemin)) return [400, { statusCode: "404", error: "not_found", message: "Object not found" }];
+    return [200, { signedURL: `/object/sign/documents/${chemin}?token=duree-${corps.expiresIn}` }];
+  }
+
   // ---- tables, vues et fonctions
   if (p.startsWith("/rest/v1/")) {
     const role = req.headers.apikey === "cle-secrete-de-test" ? "service_role" : moi ? "authenticated" : "anon";
@@ -148,5 +162,5 @@ createServer(async (req, res) => {
   const [statut, reponse, entetes] = await traiter(req, new URL(req.url, `http://localhost:${PORT}`), brut ? JSON.parse(brut) : {});
   if (statut === 404 && reponse?.message) console.error(reponse.message);
   res.writeHead(statut, { "content-type": "application/json", ...entetes });
-  res.end(statut === 204 ? undefined : JSON.stringify(reponse));
+  res.end(statut === 204 ? undefined : Buffer.isBuffer(reponse) ? reponse : JSON.stringify(reponse));
 }).listen(PORT, () => console.log(`Faux Supabase sur le port ${PORT}`));

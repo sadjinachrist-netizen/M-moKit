@@ -15,7 +15,7 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("du tableau de bord au catalogue, puis d'une page à l'autre (CU-08)", async ({ page }) => {
-  await expect(page.getByRole("heading", { name: MANIOC })).toBeVisible(); // nouveaux thèmes
+  await expect(page.getByRole("complementary", { name: "Nouveaux thèmes" }).getByRole("link", { name: MANIOC })).toBeVisible();
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(total(page)).toHaveText("16 thèmes correspondent");
   await expect(cartes(page)).toHaveCount(12);

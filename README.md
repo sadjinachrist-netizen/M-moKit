@@ -75,7 +75,7 @@ where id = (select id from auth.users where email = 'votre-adresse@exemple.com')
 - [x] L2 · Base de données
 - [x] L3 · Authentification
 - [x] L4 · Catalogue
-- [ ] L5 · Espace étudiant
+- [x] L5 · Espace étudiant
 - [ ] L6 · Back-office contenu
 - [ ] L7 · Back-office suivi
 - [ ] L8 · Finitions et lancement

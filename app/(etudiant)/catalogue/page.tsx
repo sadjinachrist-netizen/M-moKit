@@ -9,6 +9,7 @@ import { utilisateurCourant } from "@/lib/auth/utilisateur";
 import { lireFiltres } from "@/lib/catalogue/filtres";
 import { pluriel } from "@/lib/catalogue/textes";
 import { lireCatalogue, lireDomaines, THEMES_PAR_PAGE } from "@/lib/queries/catalogue";
+import { lireIdsFavoris } from "@/lib/queries/espace";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Catalogue" };
@@ -17,15 +18,15 @@ type Parametres = Pick<PageProps<"/catalogue">, "searchParams">;
 
 async function Resultats({ searchParams }: Parametres) {
   const filtres = lireFiltres(await searchParams);
-  const supabase = await createClient();
-  const [{ themes, total, page }] = await Promise.all([lireCatalogue(supabase, filtres), utilisateurCourant()]);
+  const [supabase, { id }] = await Promise.all([createClient(), utilisateurCourant()]);
+  const [{ themes, total, page }, favoris] = await Promise.all([lireCatalogue(supabase, filtres), lireIdsFavoris(supabase, id)]);
   return (
     <section aria-label="Résultats" className="flex flex-col gap-5">
       <p role="status" className="text-[15px] text-muted-foreground">
         <strong className="text-foreground">{pluriel(total, "thème")}</strong> {total > 1 ? "correspondent" : "correspond"}
       </p>
       {themes.length > 0 ? (
-        <GrilleThemes themes={themes} />
+        <GrilleThemes themes={themes} favoris={favoris} />
       ) : (
         <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-input px-6 py-14 text-center">
           <h2 className="text-lg font-bold">Aucun thème trouvé</h2>

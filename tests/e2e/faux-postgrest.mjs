@@ -18,10 +18,15 @@ function decouper(s) {
   return morceaux.map((m) => m.trim()).filter(Boolean);
 }
 
-/** « a, b, enfants(x, y) » : les enfants sont liés par theme_id, seul lien imbriqué utilisé. */
+/** « a, enfants(x) » : lignes liées par theme_id. « parent:tables(x) » : ligne désignée par la colonne parent_id. */
 const colonnes = (select, table) =>
   decouper(select)
     .map((c) => {
+      const parent = /^(\w+):(\w+)\((.*)\)$/s.exec(c);
+      if (parent) {
+        const [, alias, cible, champs] = parent;
+        return `(select row_to_json(e) from (select ${colonnes(champs, cible)} from public.${nom(cible)} where id = public.${nom(table)}.${nom(`${alias}_id`)}) e) as ${nom(alias)}`;
+      }
       const lien = /^(\w+)\((.*)\)$/s.exec(c);
       if (!lien) return c === "*" ? "*" : nom(c);
       return `(select coalesce(json_agg(e), '[]') from (select ${colonnes(lien[2], lien[1])} from public.${nom(lien[1])} where theme_id = public.${nom(table)}.id) e) as ${nom(lien[1])}`;
@@ -71,6 +76,10 @@ export async function repondre(db, { role, uid }, methode, url, corps) {
         await tx.query(`insert into ${table} (${Object.keys(corps).map(nom)}) values (${Object.values(corps).map(texte)})`);
         return [201, null];
       }
+      if (methode === "DELETE") {
+        await tx.query(`delete from ${table}${filtre(q)}`);
+        return [204, null];
+      }
       if (methode === "PATCH") {
         const valeurs = Object.entries(corps).map(([cle, v]) => `${nom(cle)} = ${v === null ? "null" : texte(v)}`);
         await tx.query(`update ${table} set ${valeurs}${filtre(q)}`);
@@ -89,6 +98,6 @@ export async function repondre(db, { role, uid }, methode, url, corps) {
     });
   } catch (erreur) {
     console.error(`${methode} ${url.pathname}${url.search} : ${erreur.message}`);
-    return [erreur.code === "42501" ? 403 : 400, { code: erreur.code, message: erreur.message }];
+    return [{ 42501: 403, 23505: 409 }[erreur.code] ?? 400, { code: erreur.code, message: erreur.message }];
   }
 }
