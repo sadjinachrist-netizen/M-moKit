@@ -1,39 +1,30 @@
-import { Check, FileText, ListTree, type LucideIcon } from "lucide-react";
-
+import { Couverture } from "@/components/memokit/couverture";
 import { Logo } from "@/components/memokit/logo";
+import { VITRINE } from "@/lib/catalogue/vitrine";
+import { cn } from "@/lib/utils";
 
-const ATOUTS: { Icone: LucideIcon; titre: string; texte: string }[] = [
-  { Icone: Check, titre: "Thèmes vérifiés", texte: "Relus avant publication, ancrés dans le contexte togolais." },
-  { Icone: ListTree, titre: "Plusieurs approches par thème", texte: "Compare les technologies et les livrables avant de choisir." },
-  { Icone: FileText, titre: "Documents modèles en PDF", texte: "Cahier des charges, analyse, conception, document stratégique." },
-];
+// Trois livres posés en éventail, un par domaine.
+const LIVRES = [
+  { domaine: "reseaux", place: "-rotate-8 translate-y-6" },
+  { domaine: "intelligence-artificielle", place: "z-10 -mx-10" },
+  { domaine: "genie-logiciel", place: "rotate-8 translate-y-6" },
+].map(({ domaine, place }) => ({ theme: { ...VITRINE.find((sujet) => sujet.domaine_slug === domaine)!, domaine_nom: "" }, place }));
 
 export default function MiseEnPageCompte({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1 flex-col bg-white lg:flex-row">
-      <aside className="flex flex-col justify-between gap-12 bg-marine px-6 py-5 text-white lg:w-2/5 lg:max-w-xl lg:px-14 lg:py-12">
-        <Logo variante="clair" />
-        <div className="hidden max-w-md flex-col gap-8 lg:flex">
-          <p className="text-4xl leading-tight font-extrabold tracking-tight">Ton mémoire commence par un bon thème.</p>
-          <ul className="flex flex-col gap-5">
-            {ATOUTS.map(({ Icone, titre, texte }) => (
-              <li key={titre} className="flex items-start gap-3.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-ambre/15 text-amber-300">
-                  <Icone aria-hidden="true" className="size-4.5" />
-                </span>
-                <div>
-                  <p className="font-bold">{titre}</p>
-                  <p className="text-[15px] text-slate-300">{texte}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="hidden text-sm text-slate-400 lg:block">
-          Gratuit pour tous les étudiants de L3 informatique au Togo.
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <aside className="flex flex-col gap-10 overflow-hidden bg-champ px-6 py-4 lg:sticky lg:top-0 lg:h-dvh lg:w-[44%] lg:max-w-2xl lg:px-12 lg:pt-10 lg:pb-0">
+        <Logo surSoleil />
+        <p className="max-w-[14ch] font-heading text-[46px] leading-[1.04] font-bold tracking-tight max-lg:hidden xl:text-[54px]">
+          Ton mémoire commence par un bon sujet.
         </p>
+        <div aria-hidden="true" className="mt-auto -mb-16 flex justify-center max-lg:hidden">
+          {LIVRES.map(({ theme, place }) => (
+            <Couverture key={theme.slug} theme={theme} titre="p" className={cn("w-52 shrink-0", place)} />
+          ))}
+        </div>
       </aside>
-      <main className="flex flex-1 items-start justify-center px-6 py-10 lg:items-center lg:py-12">
+      <main className="flex flex-1 items-start justify-center px-5 py-9 sm:px-6 lg:items-center lg:py-12">
         <div className="w-full max-w-md">{children}</div>
       </main>
     </div>

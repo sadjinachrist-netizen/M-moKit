@@ -14,7 +14,7 @@ export function Pagination({ lien, page, nbPages }: { lien: (page: number) => st
   return (
     <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-1.5 pt-2">
       {page > 1 && (
-        <Link href={lien(page - 1)} className={cn(bouton, "text-sarcelle-texte hover:underline")}>
+        <Link href={lien(page - 1)} className={cn(bouton, "underline underline-offset-4 hover:decoration-2")}>
           Précédent
         </Link>
       )}
@@ -25,14 +25,14 @@ export function Pagination({ lien, page, nbPages }: { lien: (page: number) => st
             href={lien(n)}
             aria-label={`Page ${n}`}
             aria-current={n === page ? "page" : undefined}
-            className={cn(bouton, n === page ? "bg-marine text-white" : "border bg-white hover:bg-muted")}
+            className={cn(bouton, n === page ? "bg-encre text-background" : "bg-voile hover:bg-secondary")}
           >
             {n}
           </Link>
         </span>
       ))}
       {page < nbPages && (
-        <Link href={lien(page + 1)} className={cn(bouton, "text-sarcelle-texte hover:underline")}>
+        <Link href={lien(page + 1)} className={cn(bouton, "underline underline-offset-4 hover:decoration-2")}>
           Suivant
         </Link>
       )}

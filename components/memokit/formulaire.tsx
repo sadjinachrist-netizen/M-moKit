@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 type Habillage = { libelle: string; erreur?: string; aide?: string; action?: ReactNode };
 type ChampProps = ComponentProps<"input"> & Habillage;
 
-const saisieLongue =
-  "w-full rounded-lg border border-input bg-white px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
+export const saisieLongue =
+  "w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
-const liaisons = (id: string, { erreur, aide }: Pick<Habillage, "erreur" | "aide">) => ({
+export const liaisons = (id: string, { erreur, aide }: Pick<Habillage, "erreur" | "aide">) => ({
   id,
   "aria-invalid": erreur ? true : undefined,
   "aria-describedby": (erreur ?? aide) ? `${id}-note` : undefined,
@@ -45,7 +45,7 @@ export function Champ({ libelle, erreur, aide, action, className, children, ...p
   return (
     <Etiquette {...{ id, libelle, erreur, aide, action }}>
       <div className="relative">
-        <Input {...liaisons(id, { erreur, aide })} className={cn("h-12 bg-white px-3.5 md:text-base", className)} {...props} />
+        <Input {...liaisons(id, { erreur, aide })} className={cn("h-12 bg-background px-3.5 md:text-base", className)} {...props} />
         {children}
       </div>
     </Etiquette>
@@ -106,7 +106,7 @@ export function Alerte({ type = "erreur", children }: { type?: "erreur" | "succe
       role={erreur ? "alert" : "status"}
       className={cn(
         "flex gap-3 rounded-lg p-3.5 text-sm font-medium",
-        erreur ? "bg-brique-pale text-[#8e3520]" : "bg-sarcelle-pale text-[#0b5a5a]",
+        erreur ? "bg-laterite-pale text-laterite-texte" : "bg-foret-pale text-foret-texte",
       )}
     >
       <Icone aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

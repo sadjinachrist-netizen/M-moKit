@@ -13,10 +13,10 @@ export function Signalement({ idTheme }: { idTheme: string }) {
   if (etat.succes) return <Alerte type="succes">{etat.succes}</Alerte>;
   return (
     <details>
-      <summary className="mx-auto w-fit cursor-pointer rounded-md py-2 text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="w-fit cursor-pointer rounded-md py-2 text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
         Signaler une erreur sur cette fiche
       </summary>
-      <form action={action} className="mt-2 flex flex-col gap-4 rounded-xl border bg-white p-5" noValidate>
+      <form action={action} className="mt-2 flex flex-col gap-4 max-w-xl rounded-2xl border p-5" noValidate>
         {etat.message && <Alerte>{etat.message}</Alerte>}
         {/* La clé recrée la liste après un envoi refusé : sinon React la remet sur le premier motif. */}
         <ChampListe key={etat.valeurs?.motif} libelle="Motif" name="motif" defaultValue={etat.valeurs?.motif ?? MOTIFS[0].valeur}>

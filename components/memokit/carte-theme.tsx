@@ -1,56 +1,48 @@
-import { Users } from "lucide-react";
 import Link from "next/link";
 
-import { pluriel } from "@/lib/catalogue/textes";
 import type { ThemeCarte } from "@/lib/queries/catalogue";
+import { cn } from "@/lib/utils";
 
-import { libelleNiveau, PuceDomaine, Repere } from "./etiquettes";
+import { Couverture } from "./couverture";
+import { libelleNiveau } from "./etiquettes";
 import { BoutonFavori } from "./favori";
 
-export function CarteTheme({ theme }: { theme: ThemeCarte }) {
+export function CarteTheme({ theme, favori }: { theme: ThemeCarte; favori: boolean }) {
   return (
-    <Link
-      href={`/themes/${theme.slug}`}
-      className="group flex h-full flex-col gap-3 rounded-xl border bg-white p-5 outline-none transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      {/* La marge laisse la place au cœur, posé par-dessus la carte. */}
-      <PuceDomaine nom={theme.domaine_nom} slug={theme.domaine_slug} className="mr-10" />
-      <h3 className="text-[17px] leading-snug font-bold">{theme.titre}</h3>
-      <p className="line-clamp-3 flex-1 text-sm text-muted-foreground">{theme.resume}</p>
-      <div className="flex flex-wrap gap-1.5">
-        <Repere>{libelleNiveau(theme.niveau)}</Repere>
-        <Repere>{theme.duree_mois} mois</Repere>
+    <>
+      <Link href={`/themes/${theme.slug}`} className="group block rounded-l-[3px] rounded-r-[9px] outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-3">
+        <Couverture theme={theme} className="transition-transform duration-200 group-hover:-translate-y-1.5 group-hover:-rotate-1" />
+      </Link>
+      <div className="relative flex min-h-11 items-center justify-between pt-2">
+        <p className="text-sm leading-snug text-muted-foreground sm:text-[14.5px]">
+          {libelleNiveau(theme.niveau)}, {theme.duree_mois}&nbsp;mois
+        </p>
+        <BoutonFavori compact theme={theme} favori={favori} className="-mr-2.5" />
       </div>
-      <div className="flex items-center justify-between gap-2 border-t pt-3 text-sm">
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <Users aria-hidden="true" className="size-4" />
-          {pluriel(theme.nb_favoris, "intéressé")}
-        </span>
-        <span className="font-semibold text-sarcelle-texte group-hover:underline">Voir la fiche →</span>
-      </div>
-    </Link>
+    </>
   );
 }
 
+const grille = "grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(196px,1fr))] sm:gap-x-6 sm:gap-y-7";
+
 /** `favoris` : identifiants des thèmes que l'étudiant a mis en favori. */
-export function GrilleThemes({ themes, favoris }: { themes: ThemeCarte[]; favoris: string[] }) {
+export function GrilleThemes({ themes, favoris, className }: { themes: ThemeCarte[]; favoris: string[]; className?: string }) {
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
+    <ul className={cn(grille, className)}>
       {themes.map((theme) => (
-        <li key={theme.id} className="relative">
-          <CarteTheme theme={theme} />
-          <BoutonFavori compact theme={theme} favori={favoris.includes(theme.id)} className="absolute top-2 right-2 text-right" />
+        <li key={theme.id}>
+          <CarteTheme theme={theme} favori={favoris.includes(theme.id)} />
         </li>
       ))}
     </ul>
   );
 }
 
-export function GrilleAttente({ nombre = 6 }: { nombre?: number }) {
+export function GrilleAttente({ nombre = 8, className }: { nombre?: number; className?: string }) {
   return (
-    <div aria-hidden="true" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
+    <div aria-hidden="true" className={cn(grille, className)}>
       {Array.from({ length: nombre }, (_, i) => (
-        <div key={i} className="h-64 animate-pulse rounded-xl border bg-white" />
+        <div key={i} className="mb-11 aspect-3/4 animate-pulse rounded-l-[3px] rounded-r-[9px] bg-secondary" />
       ))}
     </div>
   );

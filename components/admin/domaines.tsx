@@ -65,7 +65,7 @@ export function LigneDomaine({ domaine }: { domaine: DomaineAdmin }) {
       </div>
       {erreur && <Alerte>{erreur}</Alerte>}
       <details>
-        <summary aria-label={`Modifier ${domaine.nom}`} className="w-fit cursor-pointer font-semibold text-sarcelle-texte underline-offset-4 hover:underline">
+        <summary aria-label={`Modifier ${domaine.nom}`} className="w-fit cursor-pointer font-semibold underline underline-offset-4 hover:decoration-2">
           Modifier
         </summary>
         <div className="pt-4">

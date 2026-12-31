@@ -40,27 +40,25 @@ export async function proxy(request: NextRequest) {
     return estProtegee(chemin) ? rediriger("/connexion", { suite: chemin + request.nextUrl.search }) : reponse;
   }
 
-  if (estPageVisiteur(chemin)) return rediriger(ACCUEIL_CONNECTE);
+  // Les pages lisent elles-mêmes le profil, en même temps que leurs données. Le relire ici ferait attendre chaque page.
+  const lireProfil = () => supabase.from("profils").select("role, statut").eq("id", data.claims.sub).maybeSingle();
 
-  if (estProtegee(chemin)) {
-    const { data: profil, error } = await supabase
-      .from("profils")
-      .select("role, statut")
-      .eq("id", data.claims.sub)
-      .maybeSingle();
-
-    // RG-14 : un compte suspendu est déconnecté dès la requête suivante.
-    if (!error && profil?.statut !== "actif") {
-      // Un lien préchargé en arrière-plan ne ferme pas la session : l'étudiant perdrait l'explication. Refusé ici, il est
-      // redemandé comme une vraie page au clic, et c'est elle qui déconnecte.
-      if (request.method === "GET" && request.headers.get("sec-fetch-dest") === "empty") {
-        return new NextResponse(null, { status: 403 });
+  if (estPageVisiteur(chemin)) {
+    // RG-14 : la page a renvoyé ici un compte suspendu. Sa session se ferme maintenant, l'explication à l'écran.
+    if (request.nextUrl.searchParams.get("erreur") === "suspendu") {
+      const { data: profil, error } = await lireProfil();
+      if (!error && profil?.statut !== "actif") {
+        await supabase.auth.signOut({ scope: "local" });
+        return reponse;
       }
-      await supabase.auth.signOut({ scope: "local" });
-      return rediriger("/connexion", { erreur: "suspendu" });
     }
-    // RG-16 : le back-office est réservé aux admins (refusé aussi si le rôle n'a pas pu être lu).
-    if (estPageAdmin(chemin) && profil?.role !== "admin") return rediriger(ACCUEIL_CONNECTE);
+    return rediriger(ACCUEIL_CONNECTE);
+  }
+
+  // RG-16 : le back-office est réservé aux admins (refusé aussi si le rôle n'a pas pu être lu).
+  if (estPageAdmin(chemin)) {
+    const { data: profil } = await lireProfil();
+    if (profil?.role !== "admin" || profil.statut !== "actif") return rediriger(ACCUEIL_CONNECTE);
   }
 
   return reponse;

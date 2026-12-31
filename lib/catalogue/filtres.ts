@@ -49,6 +49,9 @@ export function lireFiltres(p: Parametres): Filtres {
   };
 }
 
+export const filtresDeLAdresse = (p: URLSearchParams) =>
+  lireFiltres(Object.fromEntries([...new Set(p.keys())].map((cle) => [cle, p.getAll(cle)])));
+
 /** Adresse du catalogue pour ces filtres ; les valeurs par défaut n'y figurent pas. */
 export function adresseCatalogue(f: Partial<Filtres>) {
   const p = new URLSearchParams();

@@ -28,7 +28,7 @@ const QUITTER = "Tes modifications ne sont pas enregistrées. Quitter quand mêm
 
 function Section({ titre, note, children }: { titre: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-white p-5 sm:p-6">
+    <section className="flex flex-col gap-4 rounded-2xl border bg-background p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-bold">{titre}</h2>
         {note && <span className="text-sm text-muted-foreground">{note}</span>}
@@ -42,7 +42,7 @@ const BoutonAjout = (props: React.ComponentProps<typeof Button>) => (
   <Button
     type="button"
     variant="ghost"
-    className="h-11 w-full gap-2 border border-dashed border-sarcelle text-[15px] font-semibold text-sarcelle-texte"
+    className="h-11 w-full gap-2 border border-dashed border-input text-[15px] font-semibold"
     {...props}
   />
 );
@@ -132,18 +132,18 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <nav aria-label="Fil d’Ariane" className="text-sm text-muted-foreground">
-            <Link href="/admin/themes" className="font-medium text-sarcelle-texte underline-offset-4 hover:underline">
+            <Link href="/admin/themes" className="font-medium underline underline-offset-4 hover:decoration-2">
               Thèmes
             </Link>{" "}
             › {theme ? "Modifier" : "Nouveau"}
           </nav>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{theme ? "Modifier le thème" : "Nouveau thème"}</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{theme ? "Modifier le thème" : "Nouveau thème"}</h1>
             <PuceStatut statut={statut} />
           </div>
         </div>
         {theme && statut === "publie" && (
-          <Link href={`/themes/${theme.slug}`} target="_blank" className="font-semibold text-sarcelle-texte underline-offset-4 hover:underline">
+          <Link href={`/themes/${theme.slug}`} target="_blank" className="font-semibold underline underline-offset-4 hover:decoration-2">
             Voir la fiche publiée
           </Link>
         )}
@@ -198,7 +198,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
           </Section>
 
           <Section titre="Contenu">
-            <ChampTexte libelle="Résumé" name="resume" rows={2} aide="Une ou deux phrases, affichées sur la carte." {...lier("resume")} />
+            <ChampTexte libelle="Résumé" name="resume" rows={2} aide="Une ou deux phrases, affichées en haut de la fiche." {...lier("resume")} />
             <ChampTexte libelle="Contexte" name="contexte" rows={5} {...lier("contexte")} />
             <ChampTexte libelle="Problématique" name="problematique" rows={3} {...lier("problematique")} />
             <ChampTexte libelle="Objectifs" name="objectifs" aide={PAR_LIGNE} {...lier("objectifs")} />
@@ -214,7 +214,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
                 <fieldset key={i} className="flex flex-col gap-4 rounded-lg border p-4">
                   <legend className="sr-only">Approche {lettre}</legend>
                   <div className="flex items-center gap-2">
-                    <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-lg bg-marine font-extrabold text-ambre">
+                    <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-lg bg-soleil font-bold text-nuit">
                       {lettre}
                     </span>
                     <span className="flex-1" />
@@ -368,7 +368,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
           )}
         </form>
 
-        <aside className="flex flex-col gap-4 rounded-xl border bg-white p-5 max-lg:sticky max-lg:bottom-0 max-lg:-mx-5 max-lg:rounded-none max-lg:border-x-0 max-lg:py-3 sm:max-lg:-mx-8 lg:sticky lg:top-6 lg:w-72 lg:shrink-0">
+        <aside className="flex flex-col gap-4 rounded-2xl border bg-background p-5 max-lg:sticky max-lg:bottom-0 max-lg:pleine-largeur max-lg:rounded-none max-lg:border-x-0 max-lg:py-3 lg:sticky lg:top-24 lg:w-72 lg:shrink-0">
           <div aria-live="polite" className="empty:hidden">
             {message && <Alerte type={message.type}>{message.texte}</Alerte>}
           </div>
@@ -382,7 +382,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
                 type="button"
                 variant="outline"
                 disabled={enCours || modifie || !complet}
-                className="h-12 flex-1 border-marine bg-white text-base font-bold lg:flex-none"
+                className="h-12 flex-1 border-encre bg-background text-base font-bold lg:flex-none"
                 onClick={() => changerStatut(publierTheme, "Thème publié : il est visible dans le catalogue.")}
               >
                 Publier
@@ -393,7 +393,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
                 type="button"
                 variant="outline"
                 disabled={enCours}
-                className="h-12 flex-1 bg-white text-base font-semibold lg:flex-none"
+                className="h-12 flex-1 bg-background text-base font-semibold lg:flex-none"
                 onClick={() => changerStatut(depublierTheme, "Thème dépublié : il n’est plus dans le catalogue.")}
               >
                 Dépublier
@@ -421,7 +421,7 @@ function Formulaire({ theme, domaines, tags, fichiers = [] }: EditeurProps) {
                     <span
                       className={cn(
                         "flex size-5.5 shrink-0 items-center justify-center rounded-full",
-                        ok ? "bg-sarcelle-pale text-sarcelle-texte" : "bg-brique-pale text-destructive",
+                        ok ? "bg-foret-pale text-foret-texte" : "bg-laterite-pale text-destructive",
                       )}
                     >
                       <Icone aria-hidden="true" className="size-3.5" />

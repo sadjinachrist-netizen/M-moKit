@@ -15,12 +15,12 @@ export default async function PageDomaines() {
     <>
       <TitrePage titre="Domaines">Ils classent le catalogue. Un domaine qui contient des thèmes ne peut pas être supprimé.</TitrePage>
       <div className="flex flex-col gap-6">
-        <ul className="divide-y rounded-xl border bg-white">
+        <ul className="divide-y rounded-2xl border bg-background">
           {domaines.map((domaine) => (
             <LigneDomaine key={domaine.id} domaine={domaine} />
           ))}
         </ul>
-        <section aria-labelledby="nouveau" className="flex flex-col gap-4 rounded-xl border bg-white p-5">
+        <section aria-labelledby="nouveau" className="flex flex-col gap-4 rounded-2xl border bg-background p-5">
           <h2 id="nouveau" className="text-lg font-bold">
             Nouveau domaine
           </h2>

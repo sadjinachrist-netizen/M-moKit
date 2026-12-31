@@ -1,6 +1,6 @@
 /** Règles d'accès aux routes (cahier de conception, section 8). Fonctions pures, partagées par le proxy et les actions. */
 
-const PAGES_ETUDIANT = ["/tableau-de-bord", "/catalogue", "/themes", "/favoris", "/profil"];
+const PAGES_ETUDIANT = ["/tableau-de-bord", "/catalogue", "/themes", "/favoris", "/telechargements", "/profil", "/parametres"];
 const PAGES_VISITEUR = ["/connexion", "/inscription", "/mot-de-passe-oublie"];
 
 const sous = (chemin: string, racine: string) => chemin === racine || chemin.startsWith(`${racine}/`);

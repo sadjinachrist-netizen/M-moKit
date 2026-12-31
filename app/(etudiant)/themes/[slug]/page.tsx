@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import { ExternalLink, FileText } from "lucide-react";
+import { ArrowLeft, ChevronDown, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { cache, Suspense } from "react";
 
-import { libelleNiveau, PuceDomaine, Repere, Technologie } from "@/components/memokit/etiquettes";
+import { Couverture, Feuille } from "@/components/memokit/couverture";
+import { libelleNiveau } from "@/components/memokit/etiquettes";
 import { BoutonFavori } from "@/components/memokit/favori";
 import { Signalement } from "@/components/memokit/signalement";
 import { LienTelechargement, RefusTelechargement } from "@/components/memokit/telechargement";
-import { utilisateurCourant } from "@/lib/auth/utilisateur";
+import { idCourant, utilisateurCourant } from "@/lib/auth/utilisateur";
+import { habillage } from "@/lib/catalogue/couvertures";
 import { TYPES_DOCUMENT } from "@/lib/catalogue/documents";
 import { adresseCatalogue } from "@/lib/catalogue/filtres";
-import { enListe, formaterTaille, pluriel } from "@/lib/catalogue/textes";
+import { enListe, formaterTaille, pluriel, typographier } from "@/lib/catalogue/textes";
 import { lireIdsFavoris } from "@/lib/queries/espace";
 import { lireTheme, type Approche, type FicheTheme } from "@/lib/queries/theme";
 import { createClient } from "@/lib/supabase/server";
@@ -20,17 +22,17 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { messageRefus } from "@/lib/telechargement/regles";
 import { cn } from "@/lib/utils";
 
-const EN_LETTRES = ["", "Une approche possible", "Deux approches possibles", "Trois approches possibles"];
+const FACONS = ["", "Une façon de le traiter", "Deux façons de le traiter", "Trois façons de le traiter"];
 
 /** Une seule lecture par requête, partagée par le titre de l'onglet et la page. */
 const theme = cache(async (slug: string) => {
-  await utilisateurCourant();
+  await idCourant();
   return lireTheme(await createClient(), slug);
 });
 
 export async function generateMetadata({ params }: PageProps<"/themes/[slug]">): Promise<Metadata> {
   const fiche = await theme((await params).slug);
-  return { title: fiche?.titre ?? "Thème introuvable" };
+  return { title: fiche?.titre ?? "Sujet introuvable" };
 }
 
 /** Une vue par étudiant, thème et jour, notée après l'envoi de la page : une panne ici ne gêne pas la lecture. */
@@ -41,159 +43,162 @@ async function noterConsultation(utilisateur: string, idTheme: string) {
 
 function Bloc({ titre, id, className, children }: { titre: string; id?: string; className?: string; children: React.ReactNode }) {
   return (
-    <section id={id} className={cn("flex scroll-mt-20 flex-col gap-3 rounded-xl border bg-white p-5 sm:p-7", className)}>
-      <h2 className="text-xl font-bold">{titre}</h2>
+    <section id={id} className={cn("flex min-w-0 scroll-mt-24 flex-col gap-3", className)}>
+      <h2 className="text-2xl font-bold">{titre}</h2>
       {children}
     </section>
   );
 }
 
-function Liste({ elements, numerotee }: { elements: string[]; numerotee?: boolean }) {
-  const Balise = numerotee ? "ol" : "ul";
+function Liste({ elements }: { elements: string[] }) {
   return (
-    <Balise className={cn("flex flex-col gap-1.5 pl-5 text-slate-700", numerotee ? "list-decimal" : "list-disc")}>
+    <ul className="flex max-w-[68ch] flex-col gap-2">
       {elements.map((element) => (
-        <li key={element}>{element}</li>
+        <li
+          key={element}
+          className="relative pl-7 before:absolute before:top-2 before:left-0.5 before:h-2.25 before:w-3 before:bg-(--teinte) dark:before:bg-(--claire) before:[clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]"
+        >
+          {typographier(element)}
+        </li>
       ))}
-    </Balise>
+    </ul>
   );
 }
 
-function CarteApproche({ approche, lettre }: { approche: Approche; lettre: string }) {
+function Facon({ approche, ouverte }: { approche: Approche; ouverte: boolean }) {
   return (
-    <article className="flex flex-col gap-3 rounded-xl border bg-white p-5">
-      <div className="flex items-center gap-2.5">
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-marine font-extrabold text-ambre">
-          {lettre}
-        </span>
-        <h3 className="leading-tight font-bold">{approche.titre}</h3>
+    <details open={ouverte} className="group rounded-2xl bg-voile">
+      <summary className="flex min-h-15.5 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-5 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <h3 className="text-lg leading-tight font-semibold">{typographier(approche.titre)}</h3>
+        <ChevronDown aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex max-w-[68ch] flex-col gap-3 px-5 pb-5">
+        <p>{typographier(approche.description)}</p>
+        <ul aria-label="Technologies" className="flex flex-wrap gap-1.5">
+          {approche.technologies.map((nom) => (
+            <li key={nom} className="rounded-[7px] bg-background px-2.5 py-0.5 text-[14.5px] font-semibold">
+              {nom}
+            </li>
+          ))}
+        </ul>
+        <dl className="flex flex-col gap-1.5">
+          <div>
+            <dt className="inline font-semibold">Ce que tu livres&nbsp;: </dt>
+            <dd className="inline">{typographier(approche.livrables)}</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold">Son atout&nbsp;: </dt>
+            <dd className="inline">{typographier(approche.points_forts)}</dd>
+          </div>
+        </dl>
       </div>
-      <p className="text-sm text-slate-700">{approche.description}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {approche.technologies.map((nom) => (
-          <Technologie key={nom}>{nom}</Technologie>
-        ))}
-      </div>
-      <dl className="mt-auto flex flex-col gap-1.5 border-t pt-3 text-sm text-slate-700">
-        <div>
-          <dt className="inline font-bold text-foreground">Livrables : </dt>
-          <dd className="inline">{approche.livrables}</dd>
-        </div>
-        <div>
-          <dt className="inline font-bold text-foreground">Point fort : </dt>
-          <dd className="inline">{approche.points_forts}</dd>
-        </div>
-      </dl>
-    </article>
+    </details>
   );
 }
 
-function Documents({ documents, refus }: Pick<FicheTheme, "documents"> & { refus: string | null }) {
+function Documents({ fiche, refus }: { fiche: FicheTheme; refus: string | null }) {
+  const { documents } = fiche;
   return (
-    <Bloc titre="Documents modèles" id="documents">
+    <Bloc titre={documents.length > 1 ? `Les ${documents.length} documents modèles` : "Le document modèle"} id="documents">
       {refus && <RefusTelechargement>{refus}</RefusTelechargement>}
-      <ul className="divide-y border-y">
+      <ul className="-mt-1 divide-y border-b">
         {documents.map(({ id, titre, type, taille_ko }) => (
-          <li key={id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 py-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-ambre-pale text-[#8a5a00]">
-              <FileText aria-hidden="true" className="size-5" />
-            </span>
-            <div className="min-w-0 flex-[1_1_12rem]">
-              <p className="font-semibold">{titre}</p>
-              <p className="text-sm text-muted-foreground">
-                {TYPES_DOCUMENT.find((modele) => modele.type === type)?.contenu} · PDF, {formaterTaille(taille_ko)}
+          <li key={id} className="flex items-center gap-3.5 py-3.5">
+            <Feuille domaine={fiche.domaine_slug} graine={fiche.slug + type} />
+            <div className="min-w-0 flex-1">
+              <p className="leading-snug font-semibold">{titre}</p>
+              <p className="text-sm leading-snug text-muted-foreground">
+                {TYPES_DOCUMENT.find((modele) => modele.type === type)?.contenu}
+                <br />
+                PDF, {formaterTaille(taille_ko)}
               </p>
             </div>
             <LienTelechargement id={id} titre={titre} />
           </li>
         ))}
       </ul>
-      <p className="rounded-lg bg-ambre-pale px-3.5 py-3 text-sm text-[#5b4300]">
-        Ces documents sont des modèles à adapter, pas un mémoire à recopier.
-      </p>
+      <p className="text-sm text-muted-foreground">Des modèles à adapter à ton projet, pas un mémoire à recopier.</p>
     </Bloc>
   );
 }
 
 async function Fiche({ params, searchParams }: PageProps<"/themes/[slug]">) {
-  const [{ slug }, { telechargement }, utilisateur] = await Promise.all([params, searchParams, utilisateurCourant()]);
-  const [fiche, favoris] = await Promise.all([theme(slug), lireIdsFavoris(await createClient(), utilisateur.id)]);
+  const [{ slug }, { telechargement }, id] = await Promise.all([params, searchParams, idCourant()]);
+  const [fiche, favoris] = await Promise.all([theme(slug), lireIdsFavoris(await createClient(), id), utilisateurCourant()]);
   if (!fiche) notFound();
-  const favori = favoris.includes(fiche.id);
-  after(() => noterConsultation(utilisateur.id, fiche.id));
+  after(() => noterConsultation(id, fiche.id));
 
   const prerequis = enListe(fiche.prerequis);
   const plan = enListe(fiche.plan_type);
   const pistes = enListe(fiche.pistes_extension);
-  const ancres = [
-    { href: "#presentation", libelle: "Présentation" },
-    { href: "#approches", libelle: "Approches" },
-    { href: "#documents", libelle: "Documents" },
-  ];
+  const { fond, clair } = habillage(fiche.domaine_slug);
 
   return (
-    <article className="flex flex-col gap-6">
-      <header className="flex flex-col gap-3.5">
-        <nav aria-label="Fil d’Ariane" className="text-sm text-muted-foreground">
-          <Link href="/catalogue" className="font-medium text-sarcelle-texte underline-offset-4 hover:underline">
-            Catalogue
-          </Link>
-          <span aria-hidden="true"> › </span>
-          <Link
-            href={adresseCatalogue({ domaine: [fiche.domaine_slug] })}
-            className="font-medium text-sarcelle-texte underline-offset-4 hover:underline"
-          >
-            {fiche.domaine_nom}
-          </Link>
-        </nav>
-        <h1 className="max-w-4xl text-2xl leading-tight font-extrabold tracking-tight text-balance sm:text-4xl">{fiche.titre}</h1>
-        <p className="max-w-3xl text-muted-foreground sm:text-lg">{fiche.resume}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <PuceDomaine nom={fiche.domaine_nom} slug={fiche.domaine_slug} />
-          <Repere className="bg-white">{libelleNiveau(fiche.niveau)}</Repere>
-          <Repere className="bg-white">{fiche.duree_mois} mois</Repere>
-          {fiche.tags.length > 0 && <span className="text-sm text-muted-foreground">Tags : {fiche.tags.join(" · ")}</span>}
+    <article style={{ "--teinte": fond, "--claire": clair } as React.CSSProperties}>
+      <header className="pleine-largeur -mt-7 grid items-end gap-x-14 bg-(--teinte) text-white sm:-mt-9 md:grid-cols-[1fr_210px] lg:grid-cols-[1fr_250px]">
+        <div className="flex flex-col items-start gap-4 pt-3 pb-8 sm:pt-5 sm:pb-11">
+          <nav aria-label="Fil d’Ariane">
+            <Link
+              href={adresseCatalogue({ domaine: [fiche.domaine_slug] })}
+              className="flex min-h-11 items-center gap-2 rounded-md font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-white"
+            >
+              <ArrowLeft aria-hidden="true" className="size-5" />
+              {fiche.domaine_nom}
+            </Link>
+          </nav>
+          <h1 className="text-3xl leading-[1.08] font-bold sm:text-[42px]">{typographier(fiche.titre)}</h1>
+          <p className="max-w-[58ch] text-lg">{typographier(fiche.resume)}</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
+            <BoutonFavori theme={fiche} favori={favoris.includes(fiche.id)} />
+            <p className="font-semibold">
+              {libelleNiveau(fiche.niveau)}, {fiche.duree_mois} mois de travail
+              {fiche.nb_favoris > 0 && (
+                <span className="block font-normal">
+                  {pluriel(fiche.nb_favoris, "étudiant")} {fiche.nb_favoris > 1 ? "s’y intéressent" : "s’y intéresse"}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
-        <BoutonFavori theme={fiche} favori={favori} className="lg:hidden" />
+        <div aria-hidden="true" className="-mb-11 max-md:hidden">
+          <Couverture theme={fiche} titre="p" className="shadow-[0_0_0_3px_#fff,0_18px_30px_-12px_#0009]" />
+        </div>
       </header>
 
-      <nav
-        aria-label="Sections de la fiche"
-        className="sticky top-0 z-10 -mx-6 grid grid-cols-3 border-b bg-white text-center text-sm font-semibold lg:hidden"
-      >
-        {ancres.map(({ href, libelle }) => (
-          <a key={href} href={href} className="py-3.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-            {libelle}
-          </a>
-        ))}
-      </nav>
-
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <Bloc titre="Contexte et problématique" id="presentation">
-            <p className="whitespace-pre-line text-slate-700">{fiche.contexte}</p>
-            <p className="rounded-lg bg-fond px-4 py-3.5 font-semibold">{fiche.problematique}</p>
+      {/* Sur téléphone, les documents passent en premier et les prérequis à la fin. */}
+      <div className="grid gap-x-14 gap-y-10 pt-9 md:pt-18 lg:grid-cols-[minmax(0,1fr)_330px] lg:grid-rows-[auto_1fr]">
+        <div className="lg:col-start-2 lg:row-start-1">
+          <Documents fiche={fiche} refus={messageRefus(telechargement)} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <Bloc titre="Pourquoi ce sujet">
+            <p className="max-w-[68ch] whitespace-pre-line">{typographier(fiche.contexte)}</p>
+            <p className="mt-2 max-w-[44ch] font-heading text-[21px] leading-[1.3] font-semibold text-(--teinte) dark:text-(--claire) sm:text-[25px]">
+              {typographier(fiche.problematique)}
+            </p>
           </Bloc>
-
-          <Bloc titre="Objectifs">
-            <Liste numerotee elements={enListe(fiche.objectifs)} />
-          </Bloc>
-
-          <section id="approches" className="flex scroll-mt-20 flex-col gap-3.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 className="text-xl font-bold">{EN_LETTRES[fiche.approches.length] ?? "Approches possibles"}</h2>
-              <p className="text-sm text-muted-foreground">Choisis selon tes compétences et ton matériel.</p>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3.5">
+          <Bloc titre={FACONS[fiche.approches.length] ?? "Plusieurs façons de le traiter"}>
+            <div className="flex flex-col gap-3">
               {fiche.approches.map((approche, i) => (
-                <CarteApproche key={approche.id} approche={approche} lettre={"ABC".charAt(i)} />
+                <Facon key={approche.id} approche={approche} ouverte={i === 0} />
               ))}
             </div>
-          </section>
-
+          </Bloc>
+          <Bloc titre="Ce que tu vas faire">
+            <Liste elements={enListe(fiche.objectifs)} />
+          </Bloc>
           {plan.length > 0 && (
-            <Bloc titre="Plan type du mémoire">
-              <Liste numerotee elements={plan} />
+            <Bloc titre="Le plan type">
+              <ol className="max-w-[68ch] divide-y border-b">
+                {plan.map((partie, i) => (
+                  <li key={partie} className="flex gap-3.5 py-2.5">
+                    <span aria-hidden="true" className="w-6 shrink-0 font-heading text-lg font-bold text-(--teinte) dark:text-(--claire)">
+                      {i + 1}
+                    </span>
+                    {typographier(partie)}
+                  </li>
+                ))}
+              </ol>
             </Bloc>
           )}
           {pistes.length > 0 && (
@@ -201,46 +206,20 @@ async function Fiche({ params, searchParams }: PageProps<"/themes/[slug]">) {
               <Liste elements={pistes} />
             </Bloc>
           )}
-          <Documents documents={fiche.documents} refus={messageRefus(telechargement)} />
         </div>
-
-        <aside className="flex flex-col gap-4 lg:w-80 lg:shrink-0">
-          <div className="flex flex-col gap-3 rounded-xl border bg-white p-5">
-            <BoutonFavori theme={fiche} favori={favori} className="hidden lg:block" />
-            <a
-              href="#documents"
-              className="hidden h-12 items-center justify-center rounded-lg bg-ambre font-bold text-marine outline-none hover:bg-ambre/85 focus-visible:ring-3 focus-visible:ring-ring/50 lg:flex"
-            >
-              Voir {fiche.documents.length > 1 ? `les ${fiche.documents.length} documents` : "le document"}
-            </a>
-            <p className="text-center text-sm text-muted-foreground">
-              {fiche.nb_favoris > 0 ? (
-                <>
-                  <strong className="text-foreground">{pluriel(fiche.nb_favoris, "étudiant")}</strong>{" "}
-                  {fiche.nb_favoris > 1 ? "s’intéressent" : "s’intéresse"} à ce thème
-                </>
-              ) : (
-                "Aucun étudiant ne suit encore ce thème"
-              )}
-            </p>
-          </div>
+        <div className="flex min-w-0 flex-col gap-10 lg:col-start-2 lg:row-start-2">
           {prerequis.length > 0 && (
-            <Bloc titre="Prérequis" className="text-[15px] sm:p-5 [&>h2]:text-base">
+            <Bloc titre="Avant de commencer">
               <Liste elements={prerequis} />
             </Bloc>
           )}
           {fiche.ressources.length > 0 && (
-            <Bloc titre="Ressources" className="text-[15px] sm:p-5 [&>h2]:text-base">
+            <Bloc titre="À lire">
               <ul className="flex flex-col gap-2.5">
                 {fiche.ressources.map(({ id, titre, url }) => (
                   <li key={id}>
-                    <a
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-sarcelle-texte underline-offset-4 hover:underline"
-                    >
-                      {titre} <ExternalLink aria-hidden="true" className="inline size-3.5" />
+                    <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-4 hover:decoration-2">
+                      {typographier(titre)} <ExternalLink aria-hidden="true" className="inline size-3.5" />
                       <span className="sr-only"> (nouvel onglet)</span>
                     </a>
                   </li>
@@ -248,8 +227,11 @@ async function Fiche({ params, searchParams }: PageProps<"/themes/[slug]">) {
               </ul>
             </Bloc>
           )}
-          <Signalement idTheme={fiche.id} />
-        </aside>
+          <div className="flex flex-col gap-3 text-sm text-muted-foreground">
+            {fiche.tags.length > 0 && <p>Tags&nbsp;: {fiche.tags.join(" · ")}</p>}
+            <Signalement idTheme={fiche.id} />
+          </div>
+        </div>
       </div>
     </article>
   );
@@ -257,7 +239,7 @@ async function Fiche({ params, searchParams }: PageProps<"/themes/[slug]">) {
 
 export default function PageTheme(props: PageProps<"/themes/[slug]">) {
   return (
-    <Suspense fallback={<div aria-hidden="true" className="h-[70vh] animate-pulse rounded-xl border bg-white" />}>
+    <Suspense fallback={<div aria-hidden="true" className="pleine-largeur -mt-7 h-90 animate-pulse bg-secondary sm:-mt-9" />}>
       <Fiche {...props} />
     </Suspense>
   );

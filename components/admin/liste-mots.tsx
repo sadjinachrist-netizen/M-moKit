@@ -39,15 +39,15 @@ export function ListeMots({
 
   return (
     <Etiquette id={id} libelle={libelle} erreur={erreur} aide="Sépare par une virgule ou la touche Entrée.">
-      <div className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-white px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
+      <div className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
         {mots.map((mot) => (
-          <span key={mot} className="flex items-center rounded-md bg-sarcelle-pale pl-2.5 text-sm font-semibold text-sarcelle-texte">
+          <span key={mot} className="flex items-center rounded-md bg-foret-pale pl-2.5 text-sm font-semibold text-foret-texte">
             {mot}
             <button
               type="button"
               aria-label={`Retirer ${mot}`}
               onClick={() => onChange(mots.filter((m) => m !== mot))}
-              className="flex size-8 items-center justify-center rounded-md outline-none hover:text-marine focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex size-8 items-center justify-center rounded-md outline-none hover:text-encre focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

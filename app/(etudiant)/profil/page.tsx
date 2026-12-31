@@ -11,15 +11,15 @@ async function Profil() {
   const { email, role, prenom, nom, etablissement, filiere, ville } = await utilisateurCourant();
   return (
     <>
-      <section className="flex flex-col gap-6 rounded-xl border bg-white p-6">
+      <section className="flex flex-col gap-6 rounded-2xl border p-5 sm:p-7">
         <div>
-          <h2 className="text-lg font-bold">Mes informations</h2>
+          <h2 className="text-xl font-bold">Mes informations</h2>
           <p className="text-muted-foreground">Connecté avec {email}</p>
         </div>
         <FormulaireProfil profil={{ prenom, nom, etablissement, filiere, ville }} />
       </section>
       {role !== "admin" && (
-        <section className="rounded-xl border bg-white p-6">
+        <section className="rounded-2xl border p-5 sm:p-7">
           <SuppressionCompte />
         </section>
       )}
@@ -32,7 +32,7 @@ export default function PageProfil() {
     <div className="max-w-3xl">
       <TitrePage titre="Mon profil" />
       <div className="flex flex-col gap-5">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl border bg-white" />}>
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-voile" />}>
           <Profil />
         </Suspense>
       </div>

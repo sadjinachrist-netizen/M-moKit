@@ -50,12 +50,12 @@ export default async function PageThemes({ searchParams }: PageProps<"/admin/the
       </div>
       <Onglets titre="Filtrer par statut" onglets={onglets} />
       {themes.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-white">
+        <ul className="divide-y rounded-2xl border bg-background">
           {themes.map(({ id, titre, statut, modifie_le, domaine, approches, documents }) => (
             <li key={id}>
               <Link
                 href={`/admin/themes/${id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 outline-none hover:bg-fond focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 outline-none hover:bg-voile focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
               >
                 <span className="min-w-0 flex-[1_1_18rem]">
                   <span className="block font-bold">{titre}</span>

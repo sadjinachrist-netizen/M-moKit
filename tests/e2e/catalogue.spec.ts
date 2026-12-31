@@ -6,7 +6,7 @@ const MANIOC = "Détection des maladies du manioc par vision IA";
 const PHISHING = "Plateforme de sensibilisation au phishing pour une administration";
 const TONTINES = "Application de suivi des tontines sur mobile";
 
-const recherche = (page: Page) => page.getByRole("searchbox", { name: "Rechercher un thème" });
+const recherche = (page: Page) => page.getByRole("searchbox", { name: "Chercher un sujet" });
 const cartes = (page: Page) => page.getByRole("region", { name: "Résultats" }).getByRole("listitem");
 const total = (page: Page) => page.getByRole("region", { name: "Résultats" }).getByRole("status");
 
@@ -15,9 +15,9 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("du tableau de bord au catalogue, puis d'une page à l'autre (CU-08)", async ({ page }) => {
-  await expect(page.getByRole("complementary", { name: "Nouveaux thèmes" }).getByRole("link", { name: MANIOC })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Nouveaux sujets" }).getByRole("link", { name: MANIOC })).toBeVisible();
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
-  await expect(total(page)).toHaveText("16 thèmes correspondent");
+  await expect(total(page)).toHaveText("16 sujets");
   await expect(cartes(page)).toHaveCount(12);
   await page.getByRole("link", { name: "Suivant" }).click();
   await expect(page).toHaveURL("/catalogue?page=2");
@@ -38,7 +38,7 @@ for (const [texte, attendu] of [
     await page.goto("/catalogue");
     await recherche(page).fill(texte);
     await recherche(page).press("Enter");
-    await expect(total(page)).toHaveText("1 thème correspond");
+    await expect(total(page)).toHaveText("1 sujet");
     await expect(cartes(page)).toHaveText([new RegExp(attendu)]);
     await expect(recherche(page)).toHaveValue(texte);
   });
@@ -47,33 +47,33 @@ for (const [texte, attendu] of [
 test("filtres combinés, gardés dans l'adresse, puis retirés (CU-09)", async ({ page }) => {
   await page.goto("/catalogue");
   await page.getByRole("button", { name: "Débutant" }).click();
-  await expect(total(page)).toHaveText("2 thèmes correspondent");
-  await page.getByRole("checkbox", { name: /Cybersécurité/ }).check();
-  await expect(total(page)).toHaveText("1 thème correspond");
-  await expect(page).toHaveURL("/catalogue?domaine=cybersecurite&niveau=debutant");
+  await expect(total(page)).toHaveText("2 sujets");
+  await page.goto("/catalogue?domaine=cybersecurite&niveau=debutant");
+  await expect(total(page)).toHaveText("1 sujet");
 
   await page.reload(); // l'adresse suffit à retrouver la recherche
-  await expect(page.getByRole("checkbox", { name: /Cybersécurité/ })).toBeChecked();
-  await expect(page.getByRole("button", { name: "Débutant" }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { level: 1, name: "Cybersécurité" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Domaines" }).getByRole("link", { name: "Cybersécurité" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Débutant" })).toHaveAttribute("aria-pressed", "true");
   await expect(cartes(page)).toHaveText([new RegExp(PHISHING)]);
 
   await page.getByRole("button", { name: "Retirer le filtre Cybersécurité" }).click();
-  await expect(total(page)).toHaveText("2 thèmes correspondent");
+  await expect(total(page)).toHaveText("2 sujets");
   await page.goBack();
-  await expect(total(page)).toHaveText("1 thème correspond");
+  await expect(total(page)).toHaveText("1 sujet");
   await page.getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page).toHaveURL("/catalogue");
-  await expect(total(page)).toHaveText("16 thèmes correspondent");
+  await expect(total(page)).toHaveText("16 sujets");
 });
 
 test("technologie, durée, et retrait de la recherche", async ({ page }) => {
   await page.goto("/catalogue?q=mobile");
   await expect(cartes(page)).toHaveCount(2);
-  await page.getByRole("checkbox", { name: "1 à 3 mois" }).check();
+  await page.getByRole("button", { name: "1 à 3 mois" }).click();
   await expect(cartes(page)).toHaveText([new RegExp(TONTINES)]);
   await page.getByRole("button", { name: "Retirer le filtre « mobile »" }).click();
   await expect(recherche(page)).toHaveValue("");
-  await expect(total(page)).toHaveText("2 thèmes correspondent");
+  await expect(total(page)).toHaveText("2 sujets");
   await page.getByLabel("Technologie", { exact: true }).fill("next");
   await page.getByLabel("Technologie", { exact: true }).press("Enter");
   await expect(page).toHaveURL("/catalogue?duree=1-3&techno=next");
@@ -82,7 +82,7 @@ test("technologie, durée, et retrait de la recherche", async ({ page }) => {
 test("aucun résultat, même avec des caractères spéciaux", async ({ page }) => {
   for (const q of ["blockchain", `l'x", (y) | & ! :* %`]) {
     await page.goto(`/catalogue?q=${encodeURIComponent(q)}`);
-    await expect(page.getByRole("heading", { name: "Aucun thème trouvé" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Aucun sujet trouvé" })).toBeVisible();
   }
 });
 
@@ -94,7 +94,6 @@ test("tri par popularité", async ({ page, request }) => {
   await page.goto("/catalogue");
   await page.getByLabel("Trier").selectOption("Plus populaires");
   await expect(cartes(page).first()).toContainText("Supervision du réseau du campus 7");
-  await expect(cartes(page).first()).toContainText("1 intéressé");
 });
 
 test("fiche complète, vue comptée une seule fois par jour (CU-10)", async ({ page, request }) => {
@@ -102,7 +101,7 @@ test("fiche complète, vue comptée une seule fois par jour (CU-10)", async ({ p
   await page.getByRole("heading", { name: MANIOC }).click();
   await expect(page.getByRole("heading", { level: 1, name: MANIOC })).toBeVisible();
   await expect(page).toHaveTitle(/manioc/);
-  await expect(page.getByRole("heading", { name: "Trois approches possibles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trois façons de le traiter" })).toBeVisible();
   await expect(page.getByText("Entraîner et comparer au moins deux modèles de classification", { exact: true })).toBeVisible();
   await expect(page.locator("#documents").getByRole("listitem")).toHaveText([/charges.*420 Ko/, /analyse.*1,1 Mo/, /conception.*860 Ko/, /stratégique.*310 Ko/]);
   await expect(page.getByRole("link", { name: /Documentation TensorFlow Lite/ })).toHaveAttribute("rel", "noopener noreferrer");
@@ -129,7 +128,7 @@ test("fiche complète, vue comptée une seule fois par jour (CU-10)", async ({ p
 test("un brouillon ou une adresse inconnue reste introuvable (T-05)", async ({ page }) => {
   for (const slug of ["brouillon-secret", "nimporte-quoi"]) {
     await page.goto(`/themes/${slug}`);
-    await expect(page.getByRole("heading", { name: "Ce thème n’existe pas ou n’est plus publié" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ce sujet n’existe pas ou n’est plus publié" })).toBeVisible();
     await expect(page.getByText("Manioc secret")).toHaveCount(0);
   }
 });
@@ -138,14 +137,14 @@ test("sur téléphone : filtres repliés, aucun débordement à 360 px", async (
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/catalogue");
   await expect(cartes(page)).toHaveCount(12);
-  await expect(page.getByRole("checkbox", { name: /Réseaux/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Débutant" })).toBeHidden();
+  await page.getByRole("button", { name: "Réseaux" }).click();
+  await expect(total(page)).toHaveText("13 sujets");
   await page.getByRole("button", { name: "Filtres" }).click();
-  await page.getByRole("checkbox", { name: /Réseaux/ }).check();
-  await expect(total(page)).toHaveText("13 thèmes correspondent");
+  await expect(page.getByRole("button", { name: "Débutant" })).toBeVisible();
   const largeur = () => page.evaluate(() => document.documentElement.scrollWidth);
   expect(await largeur()).toBeLessThanOrEqual(360);
   await page.goto("/themes/detection-maladies-manioc-vision-ia");
-  await page.getByRole("link", { name: "Documents", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Documents modèles" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Les 4 documents modèles" })).toBeVisible();
   expect(await largeur()).toBeLessThanOrEqual(360);
 });

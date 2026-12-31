@@ -31,7 +31,7 @@ async function ChampSuite({ searchParams }: Parametres) {
 export default function Connexion({ searchParams }: PageProps<"/connexion">) {
   return (
     <>
-      <TitrePage titre="Connexion">Connecte-toi pour retrouver tes thèmes et tes favoris.</TitrePage>
+      <TitrePage titre="Connexion">Connecte-toi pour retrouver tes sujets et tes favoris.</TitrePage>
       {/* Seuls le message et la page de retour attendent l'adresse : le formulaire, lui, n'est jamais remplacé. */}
       <FormulaireConnexion
         alerte={

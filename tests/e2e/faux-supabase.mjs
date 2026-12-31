@@ -1,7 +1,7 @@
 // Faux Supabase local pour les tests de parcours : authentification en mémoire, base PostgreSQL embarquée.
 // Aucun compte réel, aucun e-mail envoyé.
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 
 import { construireBase } from "../db/base.ts";
 import { repondre } from "./faux-postgrest.mjs";
@@ -39,9 +39,15 @@ const versUser = (c) => ({
   user_metadata: c.meta, app_metadata: {}, identities: [{ id: c.id, provider: "email" }], created_at: c.creeLe,
 });
 
+// Jetons signés comme ceux de Supabase (ES256) : le site les vérifie lui-même, avec la clé publique.
+const cle = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const jwk = { ...cle.publicKey.export({ format: "jwk" }), kid: "cle-de-test", alg: "ES256", use: "sig" };
+
 function session(compte) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const access = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: compte.id, email: compte.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 3600, jti: randomUUID() })}.${Buffer.from("signature").toString("base64url")}`;
+  const contenu = { sub: compte.id, email: compte.email, role: "authenticated", aud: "authenticated", exp, iat: exp - 3600, jti: randomUUID() };
+  const base = `${b64({ alg: "ES256", typ: "JWT", kid: jwk.kid })}.${b64(contenu)}`;
+  const access = `${base}.${sign("sha256", Buffer.from(base), { key: cle.privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
   const refresh = randomUUID();
   jetons.set(access, compte.id).set(refresh, compte.id);
   return { access_token: access, refresh_token: refresh, token_type: "bearer", expires_in: 3600, expires_at: exp, user: versUser(compte) };
@@ -137,7 +143,7 @@ async function traiter(req, url, corps) {
     await db.query("delete from auth.users where id = $1", [compte.id]);
     return [200, {}];
   }
-  if (p === "/auth/v1/.well-known/jwks.json") return [200, { keys: [] }];
+  if (p === "/auth/v1/.well-known/jwks.json") return [200, { keys: [jwk] }];
 
   // ---- fichiers : le lien signé porte sa durée, pour que les tests puissent la vérifier
   const signature = "/storage/v1/object/sign/documents/";

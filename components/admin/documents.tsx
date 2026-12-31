@@ -68,13 +68,13 @@ function LigneDocument({ idTheme, modele, document }: { idTheme: string; modele:
         setSurvol(false);
         void envoyer(e.dataTransfer.files[0]);
       }}
-      className={cn("flex flex-col gap-2 rounded-lg border p-3.5", !document && "border-dashed border-input", survol && "border-sarcelle bg-sarcelle-pale")}
+      className={cn("flex flex-col gap-2 rounded-lg border p-3.5", !document && "border-dashed border-input", survol && "border-foret bg-foret-pale")}
     >
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
         <span
           className={cn(
             "flex size-10 shrink-0 items-center justify-center rounded-lg",
-            document && !document.absent ? "bg-ambre-pale text-[#8a5a00]" : "bg-fond text-muted-foreground",
+            document && !document.absent ? "bg-soleil-pale text-soleil-texte" : "bg-voile text-muted-foreground",
           )}
         >
           <FileText aria-hidden="true" className="size-5" />
@@ -91,7 +91,7 @@ function LigneDocument({ idTheme, modele, document }: { idTheme: string; modele:
             ) : !document ? (
               "Manquant"
             ) : document.absent ? (
-              <span className="flex items-center gap-1.5 font-medium text-[#8e3520]">
+              <span className="flex items-center gap-1.5 font-medium text-laterite-texte">
                 <TriangleAlert aria-hidden="true" className="size-4" />
                 Annoncé, mais le fichier n’a jamais été envoyé
               </span>
@@ -116,7 +116,7 @@ function LigneDocument({ idTheme, modele, document }: { idTheme: string; modele:
           variant="outline"
           disabled={enCours}
           aria-label={`${document ? "Remplacer" : "Ajouter"} : ${modele.titre}`}
-          className="h-10 gap-2 bg-white px-3.5 font-semibold"
+          className="h-10 gap-2 bg-background px-3.5 font-semibold"
           onClick={() => champ.current?.click()}
         >
           <Upload aria-hidden="true" />
@@ -134,8 +134,8 @@ function LigneDocument({ idTheme, modele, document }: { idTheme: string; modele:
         )}
       </div>
       {enCours && (
-        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-fond">
-          <div className="h-full rounded-full bg-sarcelle transition-[width]" style={{ width: `${progression}%` }} />
+        <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-voile">
+          <div className="h-full rounded-full bg-foret transition-[width]" style={{ width: `${progression}%` }} />
         </div>
       )}
       {erreur && <Alerte>{erreur}</Alerte>}

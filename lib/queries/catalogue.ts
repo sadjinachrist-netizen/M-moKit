@@ -21,7 +21,7 @@ export type ThemeCarte = {
   nb_favoris: number;
 };
 
-export type DomaineCompte = { nom: string; slug: string; nb: number };
+export type Domaine = { nom: string; slug: string };
 
 const COLONNES_CARTE = "id, slug, titre, resume, niveau, duree_mois, domaine_nom, domaine_slug, nb_favoris";
 
@@ -88,35 +88,20 @@ export async function lireCatalogue(
   return { themes: data as ThemeCarte[], total: count ?? 0, page };
 }
 
-/** Domaines dans l'ordre d'affichage, avec leur nombre de thèmes publiés. */
-export async function lireDomaines(supabase: SupabaseClient): Promise<DomaineCompte[]> {
-  const [domaines, themes] = await Promise.all([
-    supabase.from("domaines").select("nom, slug").order("ordre"),
-    supabase.from("vue_catalogue").select("domaine_slug"),
-  ]);
-  if (domaines.error) throw echec("Lecture des domaines impossible", domaines.error);
-  if (themes.error) throw echec("Comptage des thèmes impossible", themes.error);
-  return domaines.data.map(({ nom, slug }) => ({
-    nom,
-    slug,
-    nb: themes.data.filter((t) => t.domaine_slug === slug).length,
-  }));
+/** Domaines dans l'ordre d'affichage. */
+export async function lireDomaines(supabase: SupabaseClient): Promise<Domaine[]> {
+  const { data, error } = await supabase.from("domaines").select("nom, slug").order("ordre");
+  if (error) throw echec("Lecture des domaines impossible", error);
+  return data;
 }
 
-/** Cartes des thèmes demandés, s'ils sont publiés. L'ordre n'est pas garanti. */
-export async function lireCartes(supabase: SupabaseClient, ids: string[]): Promise<ThemeCarte[]> {
-  const { data, error } = await supabase.from("vue_catalogue").select(COLONNES_CARTE).in("id", ids);
-  if (error) throw echec("Lecture des thèmes impossible", error);
-  return data as ThemeCarte[];
-}
-
-export async function lireNouveauxThemes(supabase: SupabaseClient, nombre: number): Promise<ThemeCarte[]> {
+/** Tous les thèmes publiés, du plus récent au plus ancien : une seule lecture pour l'étagère, les nouveautés et les favoris. */
+export async function lireThemesPublies(supabase: SupabaseClient): Promise<ThemeCarte[]> {
   const { data, error } = await supabase
     .from("vue_catalogue")
     .select(COLONNES_CARTE)
     .order("publie_le", { ascending: false })
-    .order("id")
-    .limit(nombre);
-  if (error) throw echec("Lecture des nouveaux thèmes impossible", error);
+    .order("id");
+  if (error) throw echec("Lecture des thèmes impossible", error);
   return data as ThemeCarte[];
 }

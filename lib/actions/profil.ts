@@ -21,7 +21,7 @@ export async function enregistrerProfil(_etat: EtatFormulaire, formulaire: FormD
     return { message: "Ton profil n'a pas pu être enregistré. Réessaie.", valeurs: saisie.valeurs };
   }
   refresh();
-  return { succes: "Profil enregistré.", valeurs: saisie.valeurs };
+  return { succes: "Profil enregistré.", valeurs: { ...saisie.valeurs, etablissement: saisie.donnees.etablissement ?? "" } };
 }
 
 /** RG-15 : suppression du compte. Le profil et les favoris disparaissent, les téléchargements deviennent anonymes. */

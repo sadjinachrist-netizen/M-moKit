@@ -34,14 +34,14 @@ export function ListeSignalements({ signalements, maintenant }: { signalements: 
       {retour.erreur && <Alerte>{retour.erreur}</Alerte>}
       {retour.succes && <Alerte type="succes">{retour.succes}</Alerte>}
       {signalements.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-white">
+        <ul className="divide-y rounded-2xl border bg-background">
           {signalements.map(({ id, motif, message, statut, cree_le, traite_le, theme, utilisateur }) => (
             <li key={id} className="flex flex-col gap-3 px-5 py-4">
               <div>
                 <h2 className="font-bold">{MOTIFS.find(({ valeur }) => valeur === motif)!.libelle}</h2>
                 <Link
                   href={`/admin/themes/${theme.id}`}
-                  className="rounded-sm font-semibold text-sarcelle-texte underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="rounded-sm font-semibold underline underline-offset-4 outline-none hover:decoration-2 focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {theme.titre}
                 </Link>

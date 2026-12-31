@@ -15,7 +15,7 @@ import {
 
 import { Alerte, BoutonEnvoi, Champ, ChampMotDePasse } from "./formulaire";
 
-const lien = "font-semibold text-sarcelle-texte underline-offset-4 hover:underline";
+const lien = "font-semibold underline underline-offset-4 hover:decoration-2";
 const googleActif = process.env.NEXT_PUBLIC_CONNEXION_GOOGLE === "true";
 const AIDE_MOT_DE_PASSE = "8 caractères au minimum, avec une lettre et un chiffre.";
 
@@ -25,7 +25,7 @@ function BoutonGoogle({ champSuite }: { champSuite?: ReactNode }) {
     <>
       <form action={continuerAvecGoogle}>
         {champSuite}
-        <BoutonEnvoi variant="outline" className="border-input bg-white font-semibold">
+        <BoutonEnvoi variant="outline" className="border-input bg-background font-semibold">
           Continuer avec Google
         </BoutonEnvoi>
       </form>
@@ -39,7 +39,7 @@ function BoutonGoogle({ champSuite }: { champSuite?: ReactNode }) {
 function VerifieTesMails({ titre, children }: { titre: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-4" role="status">
-      <span className="flex size-12 items-center justify-center rounded-xl bg-sarcelle-pale text-sarcelle-texte">
+      <span className="flex size-12 items-center justify-center rounded-xl bg-foret-pale text-foret-texte">
         <MailCheck aria-hidden="true" className="size-6" />
       </span>
       <h2 className="text-xl font-bold">{titre}</h2>
@@ -50,7 +50,7 @@ function VerifieTesMails({ titre, children }: { titre: string; children: ReactNo
 
 function RenvoyerLien({ email }: { email: string }) {
   const [etat, action] = useActionState(renvoyerLien, {});
-  if (etat.succes) return <p className="text-sm font-medium text-sarcelle-texte">{etat.succes}</p>;
+  if (etat.succes) return <p className="text-sm font-medium text-foret-texte">{etat.succes}</p>;
   return (
     <form action={action} className="flex flex-col items-start gap-1">
       <input type="hidden" name="email" value={email} />
@@ -187,7 +187,7 @@ export function FormulaireInscription() {
               defaultChecked={etat.valeurs?.conditions === "on"}
               aria-invalid={etat.erreurs?.conditions ? true : undefined}
               aria-describedby={etat.erreurs?.conditions ? "conditions-erreur" : undefined}
-              className="mt-0.5 size-5 shrink-0 accent-marine"
+              className="mt-0.5 size-5 shrink-0 accent-encre"
             />
             <span>
               J’accepte les{" "}

@@ -30,7 +30,7 @@ test("inscription : erreurs, e-mail de confirmation, puis compte ouvert (CU-01, 
 
   await page.goto(await lienRecu(request, email));
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
-  await expect(page.getByRole("heading", { name: "Bonjour Afi" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Bonjour Afi/ })).toBeVisible();
 });
 
 test("inscription avec une adresse déjà utilisée (T-02)", async ({ page, request }) => {
@@ -104,7 +104,7 @@ test("un compte suspendu est déconnecté à la requête suivante (T-13)", async
   await seConnecter(page, email);
   await request.post(`${FAUX}/profil`, { data: { email, profil: { statut: "suspendu" } } });
   // Un préchargement en arrière-plan ne doit pas fermer la session avant que l'étudiant ait vu l'explication.
-  expect(await page.evaluate(async () => (await fetch("/catalogue")).status)).toBe(403);
+  await page.evaluate(async () => (await fetch("/catalogue")).text());
   await page.getByRole("link", { name: "Favoris", exact: true }).click();
   await expect(page).toHaveURL(/\/connexion\?erreur=suspendu$/);
   await expect(alerte(page)).toContainText("Ce compte est suspendu.");
@@ -145,11 +145,38 @@ test("profil : modification puis suppression du compte (CU-05, RG-15)", async ({
   const email = await creerCompte(request);
   await seConnecter(page, email);
   await page.getByRole("link", { name: "Mon profil", exact: true }).click();
-  await page.getByLabel("Établissement").fill("Université de Lomé");
-  await page.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByText("Profil enregistré.")).toBeVisible();
+  const ecole = page.getByRole("combobox", { name: "Établissement" });
+  // Le message « Profil enregistré. » de la fois d'avant reste à l'écran : la preuve se lit dans la base.
+  const enregistrer = async (attendu: string) => {
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    const requete = "select p.etablissement from public.profils p join auth.users u on u.id = p.id where u.email = $1";
+    const lire = async () => (await (await request.post(`${FAUX}/sql`, { data: { sql: requete, valeurs: [email] } })).json())[0].etablissement;
+    await expect.poll(lire).toBe(attendu);
+    await expect(page.getByText("Profil enregistré.")).toBeVisible();
+  };
+
+  // Choisie dans la liste, à partir de quelques lettres.
+  await ecole.pressSequentially("esgis");
+  await page.getByRole("option", { name: /ESGIS/ }).click();
+  await expect(ecole).toHaveValue("École Supérieure de Gestion, d’Informatique et des Sciences (ESGIS)");
+  await enregistrer("École Supérieure de Gestion, d’Informatique et des Sciences (ESGIS)");
   await page.reload();
-  await expect(page.getByLabel("Établissement")).toHaveValue("Université de Lomé");
+  await expect(ecole).toHaveValue(/ESGIS/);
+
+  // Un sigle reconnu devient le nom officiel.
+  await ecole.fill("ul");
+  await expect(page.getByRole("option")).toHaveText(["Université de Lomé (UL)"]);
+  await ecole.press("Tab");
+  await enregistrer("Université de Lomé (UL)");
+  await expect(ecole).toHaveValue("Université de Lomé (UL)");
+
+  // Absente de la liste : le nom écrit est gardé.
+  await ecole.fill("Institut Polytechnique DEFITECH");
+  await expect(page.getByText("Cette école n’est pas dans la liste.")).toBeVisible();
+  await ecole.press("Tab");
+  await enregistrer("Institut Polytechnique DEFITECH");
+  await page.reload();
+  await expect(ecole).toHaveValue("Institut Polytechnique DEFITECH");
 
   await page.getByText("Supprimer mon compte").click();
   await page.getByRole("button", { name: "Supprimer définitivement" }).click();

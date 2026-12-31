@@ -39,7 +39,7 @@ export default async function PageUtilisateurs({ searchParams }: PageProps<"/adm
       <TitrePage titre="Utilisateurs">Un compte suspendu est déconnecté et ne peut plus entrer. Ses favoris et son historique sont conservés.</TitrePage>
       <Form key={q} action="/admin/utilisateurs" role="search" className="mb-4 flex gap-2">
         {etat && <input type="hidden" name="etat" value={etat} />}
-        <Input type="search" name="q" defaultValue={q} maxLength={80} aria-label="Nom ou e-mail" placeholder="Nom ou e-mail" className="h-11 max-w-md bg-white px-3.5 md:text-base" />
+        <Input type="search" name="q" defaultValue={q} maxLength={80} aria-label="Nom ou e-mail" placeholder="Nom ou e-mail" className="h-11 max-w-md bg-background px-3.5 md:text-base" />
         <Button type="submit" className="h-11 gap-2 px-4 text-base font-bold">
           <Search aria-hidden="true" />
           Chercher
@@ -53,7 +53,7 @@ export default async function PageUtilisateurs({ searchParams }: PageProps<"/adm
         ]}
       />
       {lignes.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-white">
+        <ul className="divide-y rounded-2xl border bg-background">
           {lignes.map((compte) => (
             <LigneCompte key={compte.id} compte={compte} maintenant={maintenant} />
           ))}

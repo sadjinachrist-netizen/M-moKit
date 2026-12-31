@@ -1,57 +1,73 @@
-import { LogOut, Settings } from "lucide-react";
+import { LogOut, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { Logo } from "@/components/memokit/logo";
-import { Navigation } from "@/components/memokit/navigation";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { LienProfil, ProfilAttente, Quota } from "@/components/memokit/compte";
+import { Coquille } from "@/components/memokit/coquille";
+import { DomainesAttente, LiensDomaines, Navigation, Parametres } from "@/components/memokit/navigation";
+import { Recherche } from "@/components/memokit/recherche";
+import { ligneMenu, TEXTE_MENU } from "@/components/memokit/style-menu";
 import { seDeconnecter } from "@/lib/actions/compte";
-import { utilisateurCourant } from "@/lib/auth/utilisateur";
-import { cn } from "@/lib/utils";
+import { idCourant, utilisateurCourant } from "@/lib/auth/utilisateur";
+import { lireDomaines } from "@/lib/queries/catalogue";
+import { createClient } from "@/lib/supabase/server";
 
-const cercle = "flex size-10 items-center justify-center rounded-full bg-sarcelle-pale text-sm font-bold text-sarcelle-texte";
+async function Domaines() {
+  await idCourant();
+  return <LiensDomaines domaines={await lireDomaines(await createClient())} />;
+}
 
-async function Avatar() {
-  const { prenom, nom, email, role } = await utilisateurCourant();
-  const initiales = `${prenom.charAt(0)}${nom.charAt(0)}` || email.charAt(0);
+async function LienAdministration() {
+  const { role } = await utilisateurCourant();
+  if (role !== "admin") return null;
   return (
-    <>
-      {role === "admin" && (
-        <Link href="/admin" aria-label="Administration" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-10")}>
-          <Settings aria-hidden="true" />
-        </Link>
-      )}
-      <Link
-        href="/profil"
-        aria-label="Mon profil"
-        className={`${cercle} uppercase outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}
-      >
-        {initiales}
-      </Link>
-    </>
+    <Link href="/admin" title="Administration" className={ligneMenu()}>
+      <SlidersHorizontal aria-hidden="true" />
+      <span className={TEXTE_MENU}>Administration</span>
+    </Link>
   );
 }
 
 export default function MiseEnPageEtudiant({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-6 py-3.5">
-          <Logo />
-          <div className="flex items-center gap-2 sm:order-last">
-            <Suspense fallback={<span className={cercle} />}>
-              <Avatar />
+    <Coquille
+      accueil="/tableau-de-bord"
+      menu={
+        <Navigation
+          domaines={
+            <Suspense fallback={<DomainesAttente />}>
+              <Domaines />
             </Suspense>
-            <form action={seDeconnecter}>
-              <Button type="submit" variant="ghost" size="icon" className="size-10" aria-label="Se déconnecter">
-                <LogOut aria-hidden="true" />
-              </Button>
-            </form>
+          }
+        />
+      }
+      bas={
+        <>
+          <Suspense>
+            <LienAdministration />
+          </Suspense>
+          <Parametres />
+          <form action={seDeconnecter}>
+            <button type="submit" title="Se déconnecter" className={ligneMenu()}>
+              <LogOut aria-hidden="true" />
+              <span className={TEXTE_MENU}>Se déconnecter</span>
+            </button>
+          </form>
+        </>
+      }
+      haut={
+        <>
+          <Recherche />
+          <div className="ml-auto flex items-center gap-2 sm:gap-4">
+            <Suspense fallback={<ProfilAttente />}>
+              <Quota />
+              <LienProfil />
+            </Suspense>
           </div>
-          <Navigation />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-9">{children}</main>
-    </div>
+        </>
+      }
+    >
+      {children}
+    </Coquille>
   );
 }

@@ -13,7 +13,7 @@ export function Onglets({ titre, onglets }: { titre: string; onglets: { href: st
           aria-current={actif ? "page" : undefined}
           className={cn(
             "rounded-full border px-3.5 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-            actif ? "border-marine bg-marine text-white" : "bg-white text-slate-700 hover:bg-muted",
+            actif ? "border-encre bg-encre text-background" : "bg-background text-encre-clair hover:bg-muted",
           )}
         >
           {libelle}

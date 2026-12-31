@@ -37,7 +37,7 @@ export function Graphique({ points }: { points: { libelle: string; valeur: numbe
               className="flex h-full flex-1 items-end justify-center px-px"
             >
               <span
-                className={cn("w-full max-w-6 rounded-t-[4px]", i === choisi ? "bg-sarcelle-texte" : "bg-sarcelle")}
+                className={cn("w-full max-w-6 rounded-t-[4px]", i === choisi ? "bg-encre" : "bg-bleu")}
                 style={{ height: `${(valeur / sommet) * 100}%` }}
               />
             </span>
@@ -45,7 +45,7 @@ export function Graphique({ points }: { points: { libelle: string; valeur: numbe
         </div>
         {choisi !== undefined && points[choisi] && (
           <p
-            className="pointer-events-none absolute bottom-full mb-1 rounded-md bg-marine px-2.5 py-1.5 whitespace-nowrap text-white shadow-md"
+            className="pointer-events-none absolute bottom-full mb-1 rounded-md bg-encre px-2.5 py-1.5 whitespace-nowrap text-background shadow-md"
             style={{ left: `${centre}%`, transform: `translateX(-${centre}%)` }}
           >
             <span className="text-sm font-bold">{points[choisi].valeur.toLocaleString("fr-FR")}</span> · {points[choisi].libelle}

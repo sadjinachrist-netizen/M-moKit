@@ -40,4 +40,7 @@ export const enAdresse = (texte: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/** Espace insécable avant « ? : ; ! » % » : la ponctuation ne passe jamais seule à la ligne. */
+export const typographier = (texte: string) => texte.replace(/ (?=[?:;!»%])|(?<=«) /g, "\u00a0");
+
 export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;

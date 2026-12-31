@@ -14,7 +14,7 @@ async function entrerAdmin(page: Page, request: APIRequestContext) {
 async function creerBrouillon(page: Page, titre: string) {
   await page.goto("/admin/themes/nouveau");
   await page.getByLabel("Titre", { exact: true }).fill(titre);
-  await page.getByLabel("Domaine").selectOption("Génie logiciel");
+  await page.getByLabel("Domaine", { exact: true }).selectOption("Génie logiciel");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/themes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1, name: "Modifier le thème" })).toBeVisible();
@@ -47,7 +47,7 @@ test("un thème, du brouillon à la publication, puis retiré (CU-15, CU-16)", a
 
   const titre = `Tests automatisés d'une API ${Date.now()}`;
   await page.getByLabel("Titre", { exact: true }).fill(titre);
-  await page.getByLabel("Domaine").selectOption("Génie logiciel");
+  await page.getByLabel("Domaine", { exact: true }).selectOption("Génie logiciel");
   await page.getByLabel("Niveau").selectOption("Intermédiaire");
   await page.getByLabel("Durée").selectOption("4 mois");
   await page.getByLabel("Tags").fill("Qualité, web,");
@@ -104,7 +104,7 @@ test("un thème, du brouillon à la publication, puis retiré (CU-15, CU-16)", a
   await page.getByRole("button", { name: "Dépublier" }).click();
   await expect(page.getByText("Thème dépublié : il n’est plus dans le catalogue.")).toBeVisible();
   await page.goto(`/themes/${slug}`);
-  await expect(page.getByRole("heading", { name: "Ce thème n’existe pas ou n’est plus publié" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ce sujet n’existe pas ou n’est plus publié" })).toBeVisible();
   await page.goto(`/admin/themes/${id}`);
   await page.getByRole("button", { name: "Supprimer le thème" }).click();
   await page.getByRole("button", { name: "Supprimer", exact: true }).click();

@@ -2,9 +2,9 @@ import { STATUTS, type Statut } from "@/lib/queries/admin";
 import { cn } from "@/lib/utils";
 
 const COULEURS = {
-  neutre: "bg-secondary text-slate-700",
-  positif: "bg-sarcelle-pale text-sarcelle-texte",
-  negatif: "bg-brique-pale text-[#8e3520]",
+  neutre: "bg-secondary text-encre-clair",
+  positif: "bg-foret-pale text-foret-texte",
+  negatif: "bg-laterite-pale text-laterite-texte",
 };
 export type Ton = keyof typeof COULEURS;
 

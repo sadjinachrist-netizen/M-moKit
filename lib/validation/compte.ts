@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { nomOfficiel } from "@/lib/etablissements";
+
 const email = z.string().trim().toLowerCase().pipe(z.email("Adresse e-mail invalide."));
 
 /** RG-01 : 8 caractères au moins, avec une lettre et un chiffre. 72 octets : limite de l'algorithme de hachage. */
@@ -44,7 +46,7 @@ export const schemaNouveauMotDePasse = z
 export const schemaProfil = z.object({
   prenom: nomPropre("Saisis ton prénom."),
   nom: nomPropre("Saisis ton nom."),
-  etablissement: facultatif,
+  etablissement: facultatif.transform((nom) => nom && nomOfficiel(nom)),
   filiere: facultatif,
   ville: facultatif,
 });

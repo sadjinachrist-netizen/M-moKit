@@ -27,7 +27,7 @@ export function BoutonAction({
       type="button"
       variant="outline"
       disabled={enCours}
-      className={cn("h-10 bg-white px-3 font-semibold", className)}
+      className={cn("h-10 bg-background px-3 font-semibold", className)}
       onClick={() => demarrer(async () => onFini((await action()).erreur))}
       {...props}
     >

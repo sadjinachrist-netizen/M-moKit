@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { enregistrerProfil, supprimerCompte } from "@/lib/actions/profil";
 import type { Utilisateur } from "@/lib/auth/utilisateur";
 
+import { ChampEtablissement } from "./champ-etablissement";
 import { Alerte, BoutonEnvoi, Champ } from "./formulaire";
 
 const CHAMPS = [
@@ -22,15 +23,16 @@ export function FormulaireProfil({ profil }: { profil: Pick<Utilisateur, (typeof
       {etat.succes && <Alerte type="succes">{etat.succes}</Alerte>}
       {etat.message && <Alerte>{etat.message}</Alerte>}
       <div className="grid gap-5 sm:grid-cols-2">
-        {CHAMPS.map(({ name, ...champ }) => (
-          <Champ
-            key={name}
-            name={name}
-            {...champ}
-            defaultValue={etat.valeurs?.[name] ?? profil[name] ?? ""}
-            erreur={etat.erreurs?.[name]}
-          />
-        ))}
+        {CHAMPS.map(({ name, ...champ }) => {
+          const props = { name, defaultValue: etat.valeurs?.[name] ?? profil[name] ?? "", erreur: etat.erreurs?.[name] };
+          if (name !== "etablissement") return <Champ key={name} {...champ} {...props} />;
+          return (
+            // La clé remplace le sigle saisi par le nom officiel, une fois enregistré.
+            <div key={props.defaultValue} className="sm:col-span-2">
+              <ChampEtablissement {...props} />
+            </div>
+          );
+        })}
       </div>
       <BoutonEnvoi className="sm:w-fit sm:px-6">Enregistrer</BoutonEnvoi>
     </form>

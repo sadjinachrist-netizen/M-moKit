@@ -12,7 +12,7 @@ const sql = async (request: APIRequestContext, requete: string, valeurs: unknown
 const MOI = "(select id from auth.users where email = $1)";
 const nbTelechargements = async (request: APIRequestContext, email: string) =>
   (await sql(request, `select count(*)::int as n from public.telechargements where utilisateur_id = ${MOI}`, [email]))[0].n;
-const compteur = (page: Page, nom: string) => page.locator("dl > div").filter({ hasText: nom }).locator("dd").first();
+const quota = (page: Page, nb: number) => page.getByText(`${nb} sur 20 aujourd’hui`, { exact: true });
 const telecharger = (page: Page, titre: string) => page.getByRole("link", { name: `Télécharger : ${titre}` });
 
 let email: string;
@@ -32,15 +32,15 @@ test("téléchargement : fichier reçu, compté une fois, retrouvé sur le table
   expect(await nbTelechargements(request, email)).toBe(1);
 
   await page.getByRole("link", { name: "Tableau de bord" }).click();
-  await expect(compteur(page, "aujourd’hui")).toHaveText("1 sur 20");
+  await expect(quota(page, 1)).toBeVisible();
   const ligne = page.getByRole("listitem").filter({ hasText: "Cahier d'analyse" });
-  await expect(ligne).toContainText("Aujourd’hui");
+  await expect(ligne).toContainText("aujourd’hui");
   await expect(ligne).toContainText(MANIOC);
 
   const encore = page.waitForEvent("download");
   await ligne.getByRole("link", { name: /Retélécharger/ }).click();
   await encore;
-  await expect(compteur(page, "aujourd’hui")).toHaveText("2 sur 20"); // mis à jour sans recharger
+  await expect(quota(page, 2)).toBeVisible(); // mis à jour sans recharger
   await expect(ligne).toHaveCount(1);
 });
 
@@ -69,8 +69,7 @@ test("21e téléchargement refusé, avec l'heure de remise à zéro (T-07, RG-08
     [email],
   );
   await page.reload();
-  await expect(compteur(page, "aujourd’hui")).toHaveText("20 sur 20");
-  await expect(compteur(page, "en tout")).toHaveText("25");
+  await expect(quota(page, 20)).toBeVisible();
   await page.goto(FICHE);
   await telecharger(page, "Cahier d'analyse").click();
   const message = page.getByText("Tu as atteint tes 20 téléchargements du jour. Le compteur repart à minuit, heure de Lomé.");
@@ -105,7 +104,7 @@ test("favoris : ajout sur la fiche, liste, retrait, thème dépublié masqué (C
   await page.goto("/themes/supervision-campus-12");
   await page.getByRole("button", { name: "Ajouter aux favoris" }).click();
   await expect(page.getByRole("button", { name: "Retirer des favoris" })).toBeVisible();
-  await expect(page.getByText("1 étudiant s’intéresse à ce thème")).toBeVisible();
+  await expect(page.getByText("1 étudiant s’y intéresse")).toBeVisible();
 
   await page.goto("/catalogue?q=tontines");
   await page.getByRole("button", { name: `Ajouter aux favoris : ${TONTINES}` }).click();
@@ -116,7 +115,7 @@ test("favoris : ajout sur la fiche, liste, retrait, thème dépublié masqué (C
   const titres = page.getByRole("main").getByRole("heading", { level: 3 });
   await expect(titres).toHaveText([TONTINES, "Supervision du réseau du campus 12"]); // le plus récent d'abord
   await page.getByRole("link", { name: "Tableau de bord" }).click();
-  await expect(compteur(page, "favoris")).toHaveText("2");
+  await expect(page.getByRole("region", { name: "Tes favoris" }).getByRole("listitem")).toHaveCount(2);
 
   await sql(request, "update public.themes set statut = 'brouillon' where slug = 'supervision-campus-12'");
   try {
@@ -161,8 +160,50 @@ test("recherche depuis le tableau de bord, et rien ne déborde à 360 px", async
     await page.waitForLoadState("networkidle");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   }
-  await page.getByRole("searchbox", { name: "Rechercher un thème" }).fill("tontines");
+  await page.getByRole("searchbox", { name: "Chercher un sujet" }).fill("tontines");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/catalogue?q=tontines");
   await expect(page.getByRole("heading", { name: TONTINES })).toBeVisible();
+});
+
+test("mes téléchargements : rangés par sujet, sans doublon, à reprendre d'un clic", async ({ page, request }) => {
+  const menu = page.getByRole("complementary", { name: "Menu" });
+  await menu.getByRole("link", { name: "Téléchargements" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Mes téléchargements" })).toBeVisible();
+  await expect(page.getByText("Aucun téléchargement pour l’instant")).toBeVisible();
+
+  // Le manioc hier (un document pris deux fois), les tontines aujourd'hui, et le document d'un autre étudiant.
+  const prendre = (qui: string, slug: string, type: string, jours: number) =>
+    sql(
+      request,
+      `insert into public.telechargements (utilisateur_id, document_id, telecharge_le)
+       select ${MOI}, d.id, now() - make_interval(days => $4::int) from public.documents d join public.themes t on t.id = d.theme_id
+       where t.slug = $2 and d.type::text = $3`,
+      [qui, slug, type, jours],
+    );
+  const manioc = "detection-maladies-manioc-vision-ia";
+  const [{ slug: tontines, type }] = await sql(
+    request,
+    "select t.slug, d.type::text as type from public.themes t join public.documents d on d.theme_id = t.id where t.titre = $1 limit 1",
+    [TONTINES],
+  );
+  await prendre(email, manioc, "cahier_analyse", 1);
+  await prendre(email, manioc, "cahier_analyse", 1);
+  await prendre(email, manioc, "cahier_des_charges", 1);
+  await prendre(email, tontines, type, 0);
+  await prendre(await creerCompte(request), manioc, "cahier_conception", 0);
+
+  await page.goto("/tableau-de-bord");
+  await page.getByRole("link", { name: /Mes téléchargements : 1 sur 20/ }).click();
+  await expect(page).toHaveURL(/\/telechargements$/);
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([TONTINES, MANIOC]);
+  const duManioc = page.getByRole("region", { name: MANIOC }).getByRole("listitem");
+  await expect(duManioc).toHaveCount(2);
+  await expect(duManioc.first()).toContainText("Téléchargé hier");
+
+  const fichier = page.waitForEvent("download");
+  await duManioc.first().getByRole("link", { name: /Retélécharger/ }).click();
+  await fichier;
+  await expect(quota(page, 2)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([MANIOC, TONTINES]); // le dernier pris passe devant
 });

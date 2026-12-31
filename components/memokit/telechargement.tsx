@@ -2,9 +2,8 @@
 
 import { Download, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { Alerte } from "./formulaire";
@@ -16,13 +15,11 @@ import { Alerte } from "./formulaire";
 export function LienTelechargement({
   id,
   titre,
-  discret,
-  children = "Télécharger",
+  action = "Télécharger",
 }: {
   id: string;
   titre: string;
-  discret?: boolean;
-  children?: ReactNode;
+  action?: string;
 }) {
   const router = useRouter();
   const [enCours, setEnCours] = useState(false);
@@ -31,7 +28,8 @@ export function LienTelechargement({
     // Balise <a> et non <Link> : un préchargement consommerait le quota.
     <a
       href={`/api/documents/${id}/telecharger`}
-      aria-label={`${children} : ${titre}`}
+      aria-label={`${action} : ${titre}`}
+      title={action}
       aria-disabled={enCours || undefined}
       onClick={(evenement) => {
         if (enCours) return evenement.preventDefault();
@@ -42,14 +40,11 @@ export function LienTelechargement({
         }, 3000);
       }}
       className={cn(
-        buttonVariants({ variant: discret ? "outline" : "default" }),
-        "ml-auto h-11 gap-2 px-4 text-[15px]",
-        discret ? "bg-white font-semibold" : "font-bold",
+        "flex size-11 shrink-0 items-center justify-center rounded-full bg-voile outline-none hover:bg-soleil hover:text-nuit focus-visible:ring-3 focus-visible:ring-ring/50",
         enCours && "opacity-60",
       )}
     >
-      <Icone aria-hidden="true" className={cn(enCours && "animate-spin")} />
-      {children}
+      <Icone aria-hidden="true" className={cn("size-5", enCours && "animate-spin")} />
     </a>
   );
 }

@@ -54,7 +54,7 @@ describe("Validation des formulaires (RG-01)", () => {
 
 describe("Règles d'accès aux routes", () => {
   it("protège les pages étudiant et admin, sans se tromper sur les noms proches", () => {
-    expect(["/profil", "/themes/manioc", "/admin", "/admin/themes"].every(estProtegee)).toBe(true);
+    expect(["/profil", "/parametres", "/telechargements", "/themes/manioc", "/admin", "/admin/themes"].every(estProtegee)).toBe(true);
     expect(["/", "/domaines", "/connexion", "/profilage"].some(estProtegee)).toBe(false);
     expect([estPageAdmin("/admin/themes"), estPageAdmin("/administration")]).toEqual([true, false]);
   });

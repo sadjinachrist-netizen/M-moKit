@@ -33,7 +33,7 @@ export default async function PageStatistiques({ searchParams }: PageProps<"/adm
       {signalements_ouverts > 0 && (
         <Link
           href="/admin/signalements"
-          className="mb-4 flex w-fit items-center gap-2.5 rounded-lg bg-ambre-pale px-4 py-3 font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="mb-4 flex w-fit items-center gap-2.5 rounded-lg bg-soleil-pale px-4 py-3 font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Flag aria-hidden="true" className="size-4.5" />
           {pluriel(signalements_ouverts, "signalement")} à traiter
@@ -47,9 +47,9 @@ export default async function PageStatistiques({ searchParams }: PageProps<"/adm
         {MESURES.map(({ cle, titre }) => {
           const total = serie.reduce((somme, ligne) => somme + ligne[cle], 0);
           return (
-            <section key={cle} aria-label={titre} className="flex min-w-0 flex-col gap-1 rounded-xl border bg-white p-5">
+            <section key={cle} aria-label={titre} className="flex min-w-0 flex-col gap-1 rounded-2xl border bg-background p-5">
               <h2 className="font-semibold text-muted-foreground">{titre}</h2>
-              <p className="text-3xl font-extrabold tracking-tight">{nombre(total)}</p>
+              <p className="text-3xl font-bold tracking-tight">{nombre(total)}</p>
               <p className="mb-8 text-sm text-muted-foreground">{comparer(total, avant[cle], periode.libelle)}</p>
               <Graphique points={tranches.map((tranche) => ({ libelle: tranche.libelle, valeur: tranche[cle] }))} />
             </section>
@@ -57,7 +57,7 @@ export default async function PageStatistiques({ searchParams }: PageProps<"/adm
         })}
       </div>
       <details className="mt-4">
-        <summary className="w-fit cursor-pointer rounded-md py-1 font-semibold text-sarcelle-texte underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+        <summary className="w-fit cursor-pointer rounded-md py-1 font-semibold underline underline-offset-4 outline-none hover:decoration-2 focus-visible:ring-3 focus-visible:ring-ring/50">
           Voir les chiffres par {periode.unite}
         </summary>
         <Tableau titre={`Activité par ${periode.unite}`} colonnes={["Date", ...MESURES.map(({ titre }) => titre)]}>
@@ -93,7 +93,7 @@ export default async function PageStatistiques({ searchParams }: PageProps<"/adm
 
 function Tableau({ titre, colonnes, children }: { titre: string; colonnes: string[]; children: React.ReactNode }) {
   return (
-    <div className="mt-3 overflow-x-auto rounded-xl border bg-white">
+    <div className="mt-3 overflow-x-auto rounded-2xl border bg-background">
       <table className="w-full text-left">
         <caption className="px-4 pt-3 text-left text-sm text-muted-foreground sm:px-5">{titre}</caption>
         <thead>
