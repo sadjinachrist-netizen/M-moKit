@@ -3,12 +3,12 @@ import { Logo } from "@/components/memokit/logo";
 import { VITRINE } from "@/lib/catalogue/vitrine";
 import { cn } from "@/lib/utils";
 
-// Trois livres posés en éventail, un par domaine.
+// Trois livres posés en éventail. Celui du milieu se lit en premier : un sujet court, qui parle à tout le monde.
 const LIVRES = [
-  { domaine: "reseaux", place: "-rotate-8 translate-y-6" },
-  { domaine: "intelligence-artificielle", place: "z-10 -mx-10" },
-  { domaine: "genie-logiciel", place: "rotate-8 translate-y-6" },
-].map(({ domaine, place }) => ({ theme: { ...VITRINE.find((sujet) => sujet.domaine_slug === domaine)!, domaine_nom: "" }, place }));
+  { slug: "humidite-sols-reseau-lora", place: "-rotate-8 translate-y-6" },
+  { slug: "detection-fraudes-paiements-mobiles", place: "z-10 -mx-10" },
+  { slug: "integration-deploiement-continus", place: "rotate-8 translate-y-6" },
+].map(({ slug, place }) => ({ theme: { ...VITRINE.find((sujet) => sujet.slug === slug)!, domaine_nom: "" }, place }));
 
 export default function MiseEnPageCompte({ children }: LayoutProps<"/">) {
   return (
