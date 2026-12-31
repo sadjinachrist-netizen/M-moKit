@@ -193,3 +193,33 @@ export async function supprimerDomaine(id: number): Promise<Resultat> {
   refresh();
   return {};
 }
+
+// ---------------------------------------------------------------- Comptes (CU-17)
+
+/** RG-14 : un compte suspendu est déconnecté à sa prochaine page. La base refuse de toucher à un admin. */
+export async function changerStatutCompte(id: string, statut: "actif" | "suspendu"): Promise<Resultat> {
+  await adminCourant();
+  const { error } = await (await createClient()).rpc("changer_statut_compte", {
+    p_utilisateur: identifiant.parse(id),
+    p_statut: z.enum(["actif", "suspendu"]).parse(statut),
+  });
+  if (error?.message.includes("COMPTE_PROTEGE")) return { erreur: "Ce compte n’existe plus, ou c’est celui d’un administrateur." };
+  if (error) return { erreur: expliquer(error, "Le compte n’a pas pu être modifié. Réessaie.") };
+  refresh();
+  return {};
+}
+
+// ---------------------------------------------------------------- Signalements (CU-19)
+
+/** RG-18 : ouvert, traité ou rejeté. Rouvrir efface la date de traitement. */
+export async function classerSignalement(id: string, statut: "ouvert" | "traite" | "rejete"): Promise<Resultat> {
+  await adminCourant();
+  const choisi = z.enum(["ouvert", "traite", "rejete"]).parse(statut);
+  const { error } = await (await createClient())
+    .from("signalements")
+    .update({ statut: choisi, traite_le: choisi === "ouvert" ? null : new Date().toISOString() })
+    .eq("id", identifiant.parse(id));
+  if (error) return { erreur: expliquer(error, "Le signalement n’a pas pu être classé. Réessaie.") };
+  refresh();
+  return {};
+}

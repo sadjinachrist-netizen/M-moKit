@@ -1,23 +1,25 @@
 "use client";
 
-import { FileText, Layers } from "lucide-react";
+import { ChartColumn, FileText, Flag, Layers, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 import { cn } from "@/lib/utils";
 
-// Statistiques, utilisateurs et signalements s'ajouteront ici avec le lot L7.
 const LIENS = [
+  { href: "/admin", libelle: "Statistiques", Icone: ChartColumn },
   { href: "/admin/themes", libelle: "Thèmes", Icone: FileText },
   { href: "/admin/domaines", libelle: "Domaines", Icone: Layers },
+  { href: "/admin/utilisateurs", libelle: "Utilisateurs", Icone: Users },
+  { href: "/admin/signalements", libelle: "Signalements", Icone: Flag },
 ];
 
 function Liens({ chemin }: { chemin: string }) {
   return (
-    <nav aria-label="Administration" className="flex gap-1 lg:flex-col">
+    <nav aria-label="Administration" className="flex flex-wrap gap-1 lg:flex-col">
       {LIENS.map(({ href, libelle, Icone }) => {
-        const actif = chemin.startsWith(href);
+        const actif = href === "/admin" ? chemin === href : chemin.startsWith(href);
         return (
           <Link
             key={href}
@@ -28,7 +30,7 @@ function Liens({ chemin }: { chemin: string }) {
               actif ? "bg-[#2e3b5e] font-bold text-white" : "font-medium text-[#c9d1e0] hover:text-white",
             )}
           >
-            <Icone aria-hidden="true" className="size-4.5" />
+            <Icone aria-hidden="true" className="hidden size-4.5 sm:block" />
             {libelle}
           </Link>
         );

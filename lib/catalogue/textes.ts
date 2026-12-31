@@ -26,6 +26,10 @@ export function formaterJour(date: string, maintenant: Date) {
   return quand.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: annee, timeZone: "UTC" });
 }
 
+/** La même date dans une phrase : « aujourd’hui », « hier » ou « le 8 nov. ». */
+export const jourDansPhrase = (date: string, maintenant: Date) =>
+  formaterJour(date, maintenant).replace(/^(?=\d)/, "le ").replace(/^[AH]/, (c) => c.toLowerCase());
+
 /** « Génie logiciel » devient « genie-logiciel » : l'adresse d'un domaine. */
 export const enAdresse = (texte: string) =>
   texte

@@ -24,7 +24,7 @@ async function creerBrouillon(page: Page, titre: string) {
 test("un étudiant n'entre pas dans l'administration (T-10, RG-16)", async ({ page, request }) => {
   await seConnecter(page, await creerCompte(request));
   await expect(page.getByRole("link", { name: "Administration", exact: true })).toHaveCount(0);
-  for (const adresse of ["/admin", "/admin/themes/nouveau", "/admin/domaines"]) {
+  for (const adresse of ["/admin", "/admin/themes/nouveau", "/admin/domaines", "/admin/utilisateurs", "/admin/signalements"]) {
     await page.goto(adresse);
     await expect(page).toHaveURL("/tableau-de-bord");
   }
@@ -34,6 +34,8 @@ test("un thème, du brouillon à la publication, puis retiré (CU-15, CU-16)", a
   test.slow();
   await entrerAdmin(page, request);
   await page.getByRole("link", { name: "Administration", exact: true }).click();
+  await expect(page).toHaveURL("/admin");
+  await page.getByRole("navigation", { name: "Administration" }).getByRole("link", { name: "Thèmes" }).click();
   await expect(page).toHaveURL("/admin/themes");
   await page.getByRole("link", { name: "Nouveau thème" }).click();
 
@@ -203,7 +205,7 @@ test("domaines : ajout, doublon, modification, suppression protégée (CU-14, RG
 test("l'administration tient sur un petit téléphone (360 px)", async ({ page, request }) => {
   await entrerAdmin(page, request);
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const adresse of ["/tableau-de-bord", "/admin/domaines", "/admin/themes", "/admin/themes/11111111-1111-4111-8111-111111111111"]) {
+  for (const adresse of ["/tableau-de-bord", "/admin", "/admin/utilisateurs", "/admin/signalements", "/admin/domaines", "/admin/themes", "/admin/themes/11111111-1111-4111-8111-111111111111"]) {
     await page.goto(adresse);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

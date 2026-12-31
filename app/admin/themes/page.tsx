@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 
+import { Onglets } from "@/components/admin/onglets";
 import { PuceStatut } from "@/components/admin/puce-statut";
 import { Pagination } from "@/components/memokit/pagination";
 import { TitrePage } from "@/components/memokit/titre-page";
 import { buttonVariants } from "@/components/ui/button";
 import { adminCourant } from "@/lib/auth/utilisateur";
-import { formaterJour, pluriel } from "@/lib/catalogue/textes";
+import { jourDansPhrase, pluriel } from "@/lib/catalogue/textes";
 import { lireThemesAdmin, STATUTS } from "@/lib/queries/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -47,21 +48,7 @@ export default async function PageThemes({ searchParams }: PageProps<"/admin/the
           Nouveau thème
         </Link>
       </div>
-      <nav aria-label="Filtrer par statut" className="mb-4 flex flex-wrap gap-2">
-        {onglets.map(({ href, libelle, nb, actif }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={actif ? "page" : undefined}
-            className={cn(
-              "rounded-full border px-3.5 py-2 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              actif ? "border-marine bg-marine text-white" : "bg-white text-slate-700 hover:bg-muted",
-            )}
-          >
-            {libelle} ({nb})
-          </Link>
-        ))}
-      </nav>
+      <Onglets titre="Filtrer par statut" onglets={onglets} />
       {themes.length > 0 ? (
         <ul className="divide-y rounded-xl border bg-white">
           {themes.map(({ id, titre, statut, modifie_le, domaine, approches, documents }) => (
@@ -77,7 +64,7 @@ export default async function PageThemes({ searchParams }: PageProps<"/admin/the
                   </span>
                 </span>
                 <time dateTime={modifie_le} className="text-sm text-muted-foreground">
-                  Modifié : {formaterJour(modifie_le, maintenant).replace(/^[AH]/, (c) => c.toLowerCase())}
+                  Modifié {jourDansPhrase(modifie_le, maintenant)}
                 </time>
                 <PuceStatut statut={statut} />
               </Link>
