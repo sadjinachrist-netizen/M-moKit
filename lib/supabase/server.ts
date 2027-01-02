@@ -3,6 +3,8 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+import { COOKIE_SESSION } from "@/lib/auth/chemins";
+
 /**
  * Client Supabase pour les Server Components, Server Actions et routes API.
  * Agit avec les droits de l'utilisateur connecté (session lue dans les cookies), donc soumis aux politiques RLS.
@@ -14,6 +16,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { name: COOKIE_SESSION },
       cookies: {
         getAll() {
           return cookieStore.getAll();

@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { ACCUEIL_CONNECTE, estPageAdmin, estPageVisiteur, estProtegee } from "@/lib/auth/chemins";
+import { ACCUEIL_CONNECTE, COOKIE_SESSION, estPageAdmin, estPageVisiteur, estProtegee } from "@/lib/auth/chemins";
 
 /** Rafraîchit la session et protège les routes (cahier de conception, sections 5 et 8). */
 export async function proxy(request: NextRequest) {
@@ -11,6 +11,7 @@ export async function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
+      cookieOptions: { name: COOKIE_SESSION },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll(cookies, entetes) {
@@ -64,6 +65,20 @@ export async function proxy(request: NextRequest) {
   return reponse;
 }
 
+/*
+ * Ce passage se fait à Francfort : environ 150 ms depuis le Togo. Il ne concerne donc que les requêtes qui en ont besoin.
+ * - Pages protégées : toujours, sauf le préchargement des liens : il ne reçoit que la coque de la page, car la session
+ *   n'y est jamais lue (`connection()` dans lib/auth/utilisateur.ts).
+ * - Pages de connexion : seulement si le navigateur a une session (le cookie est coupé en morceaux « .0 », « .1 » s'il est long).
+ * - Accueil et mentions légales : jamais, ils sont servis par le serveur le plus proche.
+ */
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|auth/callback|.*\\.(?:svg|png|jpg|jpeg|webp|ico|txt|xml)$).*)"],
+  matcher: [
+    {
+      source: "/(tableau-de-bord|catalogue|themes|favoris|telechargements|profil|parametres|admin|nouveau-mot-de-passe|api)/:reste*",
+      missing: [{ type: "header", key: "next-router-prefetch" }],
+    },
+    { source: "/(connexion|inscription|mot-de-passe-oublie)", has: [{ type: "cookie", key: "memokit-session" }] },
+    { source: "/(connexion|inscription|mot-de-passe-oublie)", has: [{ type: "cookie", key: "memokit-session.0" }] },
+  ],
 };

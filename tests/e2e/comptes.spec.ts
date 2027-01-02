@@ -94,7 +94,7 @@ test("un étudiant ne peut pas ouvrir l'administration (T-10), la session est il
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
   await page.goto("/connexion");
   await expect(page).toHaveURL(/\/tableau-de-bord$/);
-  const session = (await context.cookies()).filter((c) => c.name.startsWith("sb-"));
+  const session = (await context.cookies()).filter((c) => c.name.startsWith("memokit-session"));
   expect(session.length).toBeGreaterThan(0);
   expect(session.every((c) => c.httpOnly)).toBe(true);
 });
